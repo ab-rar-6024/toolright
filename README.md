@@ -33,11 +33,17 @@
 
 ---
 
-> **Status: v0.1.1, alpha.** Run live with local Ollama models from two families (Qwen and Llama) and with Groq; see [live results](#live-results-so-far). Anthropic, OpenAI and Gemini are tested only against fake servers. Independent trials are [still open](docs/TRIAL.md).
+> **Status: v0.1.2, alpha.** Run live with local Ollama models from two families (Qwen and Llama) and with Groq; see [live results](#live-results-so-far). Anthropic, OpenAI and Gemini are tested only against fake servers. Independent trials are [still open](docs/TRIAL.md).
 
 ---
 
 ## Quick Start
+
+See it work first. This needs only Node.js 22.12+, with no server, model or API key:
+
+```bash
+npx toolright demo
+```
 
 ### Prerequisites
 
@@ -229,7 +235,7 @@ toolright eval --tools tools.json --prompts prompts.json -m ollama:qwen2.5:3b -m
 ```bash
 toolright compare baseline/eval.json current/eval.json --max-drop 0.05
 ```
-Only prompts present in both runs count. The report says when a drop could still be chance. There is no verdict (exit 1) if a run is unfinished or the two used a different seed or repeats; `--allow-incomplete` and `--allow-mismatch` override that.
+Only prompts present in both runs count. The report says when a drop could still be chance. There is no verdict (exit 1) if a run is unfinished, the two used a different seed or repeats, or less than half of the baseline's prompts remain. `--allow-incomplete`, `--allow-mismatch` and `--min-coverage` adjust that. You can pass the folder from `eval -o` instead of the file.
 
 ### 8. Python API
 ```python
@@ -267,7 +273,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ab-rar-6024/toolright@v0.1.1
+      - uses: ab-rar-6024/toolright@v0.1.2
         with:
           tools: "fixtures/company-tools.json"
           fail-on: "error"
@@ -285,7 +291,7 @@ permissions:
   pull-requests: write
 steps:
   - uses: actions/checkout@v4
-  - uses: ab-rar-6024/toolright@v0.1.1
+  - uses: ab-rar-6024/toolright@v0.1.2
     with:
       mode: eval
       tools: tools.json        # commit the output of `toolright list --json`
@@ -312,6 +318,7 @@ Pull requests from forks get a read-only token, so for them the report appears i
 
 | Command | Description | Cost |
 |---|---|---|
+| `toolright demo` | See what Toolright does, with recorded answers | Free |
 | `toolright list [server...]` | Print the tools an MCP server exposes | Free |
 | `toolright lint [server...]` | Tier 1: Check for confusable pairs, superlatives, and schema gaps | Free |
 | `toolright gen [server...]` | Generate direct & near-miss test prompts for human review | Model calls |

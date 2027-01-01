@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -101,8 +101,10 @@ describe("compareEvals", () => {
       partial.results[0]!.complete = flag;
       for (const [a, b] of [[run(1), partial], [partial, run(1)]] as const) {
         const c = compareEvals(a, b, 1);
-        expect(c.problems.join()).toMatch(/incomplete \(1 of 10 shared prompts/);
+        expect(c.problems.join()).toMatch(/incomplete\. It has answers for only 1 of the 10 matching prompts/);
         expect(compareReport(c)).toContain("no verdict");
+        expect(compareReport(c)).toContain("10 matching prompts found. Comparison skipped.");
+        expect(compareReport(c)).not.toContain("Tool accuracy");
         expect(compareReport(c)).not.toContain("no regression");
       }
     }
@@ -127,6 +129,21 @@ describe("compareEvals", () => {
     const allowed = compareEvals(seeded(1), seeded(2), 0, { allowMismatch: true });
     expect(allowed.problems).toEqual([]);
     expect(allowed.warnings.join()).toMatch(/different seed/);
+  });
+
+  it("needs enough of the baseline's prompts to still be there", () => {
+    const few = run(0);
+    few.prompts.length = 4;
+    few.results[0]!.items.length = 4;
+    expect(compareEvals(run(0), few, 0).problems.join()).toMatch(/Only 4 of the baseline's 10 prompts.*40%.*50%/);
+    expect(compareEvals(run(0), few, 0, { minCoverage: 0.4 }).problems).toEqual([]);
+    expect(compareEvals(few, run(0), 0, { minCoverage: 1 }).problems).toEqual([]); // adding prompts is fine
+  });
+
+  it("points out that the tools did not change", () => {
+    const hashed = (toolsHash: string, wrong: number) => run(wrong, { run: { toolsHash } });
+    expect(compareEvals(hashed("x", 0), hashed("x", 1), 1).warnings.join()).toMatch(/exactly the same tools/);
+    expect(compareEvals(hashed("x", 0), hashed("y", 1), 1).warnings).toEqual([]);
   });
 
   it("escapes hostile names so they can't inject into a PR comment", () => {
@@ -268,7 +285,17 @@ describe("exit codes", { timeout: 60_000 }, () => {
     for (const i of doc.results[0].items) Object.assign(i, { picked: "wrong", correct: false });
     const bad = join(dir, "bad.json");
     await writeFile(bad, JSON.stringify(doc));
-    expect(cli("compare", base, base).status).toBe(0);
+    const copy = join(dir, "copy");
+    await mkdir(copy);
+    await writeFile(join(copy, "eval.json"), await readFile(base));
+    const same = cli("compare", dir, copy); // folders work too
+    expect(same.status).toBe(0);
+    expect(same.stdout).toContain("The two reports are identical");
+    for (const again of [base, dir]) {
+      const r = cli("compare", base, again);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/same file/);
+    }
     expect(cli("compare", base, bad).status).toBe(2);
     expect(cli("compare", base, bad, "--no-fail").status).toBe(0);
     expect(cli("compare", base, "fixtures/confusing-tools.json").status).toBe(1);

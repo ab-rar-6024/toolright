@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.2 (2027-01-01)
+
+### Added
+- `toolright demo`: a walkthrough in seconds with no server, model or API key. It replays recorded answers from a real model; `-m` runs it live and `--out` saves the example files and an HTML report.
+- `compare` accepts the folder written by `eval -o`, and has `--min-coverage`.
+
+### Changed
+- `eval`, `stress` and `tune` keep earlier results as `*.previous.*` with a warning instead of overwriting them.
+- `compare` refuses to compare a file with itself, and gives no verdict when less than half of the baseline's prompts are in the current run.
+- `compare` notes when both runs tested identical tools, or when two reports are identical.
+- When there is no verdict, `compare` says so more clearly and shows no scores.
+
+### Corrected
+- `docs/TRIAL.md` quoted an experiment that its author has since withdrawn as invalid.
+
 ## 0.1.1 (2027-01-01)
 
 ### Fixed

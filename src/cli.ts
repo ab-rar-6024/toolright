@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { realpath, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { Command, InvalidArgumentError } from "commander";
 import { attachBranding } from "./brand.js";
 import { VERSION } from "./version.js";
-import { compareEvals, loadEval } from "./eval/compare.js";
+import { compareEvals, DEFAULT_MIN_COVERAGE, evalPath, loadEval } from "./eval/compare.js";
+import { demoText, liveRuns, loadDemo, recordedRuns } from "./demo.js";
+import { previousName, saveReports } from "./report/save.js";
 import { evalDocument, parsePrice, type Price } from "./eval/metrics.js";
 import { Budget, BudgetExceeded, defaultPolicy, MAX_ERROR_RATE, estimateTokensPerCall, evaluate, summarize, type EvalResult } from "./eval/run.js";
 import { samplePrompts, stress, stressCalls, SUITES, worstDrop, type StressResult, type Suite } from "./eval/stress.js";
 import { builtinNegatives, MAX_NEGATIVES } from "./gen/negatives.js";
-import { generatePrompts, loadPrompts, promptCoverage, savePrompts, type TestPrompt } from "./gen/prompts.js";
+import { generatePrompts, loadPrompts, promptCoverage, promptFile, savePrompts, type TestPrompt } from "./gen/prompts.js";
 import { exitCode, formatLint, formatLintMarkdown, lint } from "./lint/index.js";
 import { siblingMap, type SimilarityMethod } from "./lint/overlap.js";
 import type { Severity } from "./lint/structure.js";
@@ -146,6 +147,12 @@ async function preflight(providers: Provider[], rewriter: Provider | undefined, 
       throw new Error(`${rewriter.id} failed a test call: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+}
+
+/** Save reports, and say so when that moved earlier ones aside. */
+async function save(dir: string, files: Record<string, string>): Promise<void> {
+  const moved = await saveReports(dir, files);
+  if (moved.length) log(`warning: ${dir}/ already had results. The earlier ones are now ${moved.map(previousName).join(", ")}, and the next run replaces those. Use -o <dir> to keep runs apart.`);
 }
 
 // ---------- list ----------
@@ -380,10 +387,11 @@ evalOptions(
   }
   const md = evalReport(results, finalPrompts, opts.repeats, { prices, policy });
   const doc = evalDocument(results, finalPrompts, tools, { seed: opts.seed, repeats: opts.repeats, policy, modelCalls: budget.calls }, prices);
-  await mkdir(opts.out, { recursive: true });
-  await writeFile(join(opts.out, "eval.md"), md);
-  await writeFile(join(opts.out, "eval.json"), JSON.stringify(doc, null, 2));
-  await writeFile(join(opts.out, "eval.html"), generateHtmlReport("Eval Run", { evalResults: results, prompts: finalPrompts, prices }));
+  await save(opts.out, {
+    "eval.md": md,
+    "eval.json": JSON.stringify(doc, null, 2),
+    "eval.html": generateHtmlReport("Eval Run", { evalResults: results, prompts: finalPrompts, prices }),
+  });
   console.log(opts.json ? JSON.stringify(doc, null, 2) : md);
   log(`Saved to ${opts.out}/ (eval.md, eval.json, eval.html). ${budget.calls} model calls used.`);
 
@@ -442,10 +450,11 @@ withServer(
   }
   const md = stressReport(results, prompts.length);
   const doc = { schemaVersion: 1, toolright: VERSION, seed: opts.seed, prompts: prompts.length, results };
-  await mkdir(opts.out, { recursive: true });
-  await writeFile(join(opts.out, "stress.md"), md);
-  await writeFile(join(opts.out, "stress.json"), JSON.stringify(doc, null, 2));
-  await writeFile(join(opts.out, "stress.html"), generateHtmlReport("Stress Test", { stressResults: results }));
+  await save(opts.out, {
+    "stress.md": md,
+    "stress.json": JSON.stringify(doc, null, 2),
+    "stress.html": generateHtmlReport("Stress Test", { stressResults: results }),
+  });
   console.log(opts.json ? JSON.stringify(doc, null, 2) : md);
   log(`Saved to ${opts.out}/ (stress.md, stress.json, stress.html). ${budget.calls} model calls used.`);
 
@@ -472,21 +481,26 @@ withServer(
 // ---------- compare ----------
 program
   .command("compare <baseline> <current>")
-  .description("Compare two eval.json files and exit 2 if tool selection got worse")
+  .description("Compare two eval results (eval.json or the folder holding it) and exit 2 if tool selection got worse")
   .option("--max-drop <n>", "largest accuracy drop allowed per model (0-1)", unit("--max-drop"), 0.05)
   .option("--json", "print JSON instead of Markdown")
   .option("-o, --out <file>", "also write the Markdown report to this file")
+  .option("--min-coverage <n>", "smallest share of the baseline's prompts the current run must still contain (0-1)", unit("--min-coverage"), DEFAULT_MIN_COVERAGE)
   .option("--allow-incomplete", "compare runs that stopped early or lost many API calls, on the prompts both scored")
   .option("--allow-mismatch", "compare runs made with a different seed, repeats or instructions")
   .option("--no-fail", "report a regression but still exit 0 (an untrustworthy comparison still exits 1)")
   .action(async (baseline: string, current: string, opts) => {
-    const c = compareEvals(await loadEval(baseline), await loadEval(current), opts.maxDrop, { allowIncomplete: !!opts.allowIncomplete, allowMismatch: !!opts.allowMismatch });
+    const [a, b] = [await evalPath(baseline), await evalPath(current)];
+    const real = (p: string) => realpath(p).catch(() => p); // a missing file is reported by loadEval
+    if ((await real(a)) === (await real(b))) throw new Error(`Both arguments are the same file (${a}), so there is nothing to compare.`);
+    const c = compareEvals(await loadEval(a), await loadEval(b), opts.maxDrop, {
+      minCoverage: opts.minCoverage, allowIncomplete: !!opts.allowIncomplete, allowMismatch: !!opts.allowMismatch });
     const md = compareReport(c);
     if (opts.out) await writeFile(opts.out, md);
     console.log(opts.json ? JSON.stringify(c, null, 2) : md);
     if (c.problems.length) {
       for (const p of c.problems) log(`error: ${p}`);
-      log("No verdict. Re-run with the same settings, or pass --allow-incomplete / --allow-mismatch to compare anyway.");
+      log("No verdict. Re-run with the same settings, or see `toolright compare --help` for options that compare anyway.");
       process.exitCode = EXIT_FAILED;
     } else if (c.regressed && opts.fail) process.exitCode = EXIT_GATE;
   });
@@ -538,15 +552,51 @@ evalOptions(
     weakThreshold: opts.weakThreshold,
     log,
   });
-  await mkdir(opts.out, { recursive: true });
-  await writeFile(join(opts.out, "report.md"), tuneReport(result));
-  await writeFile(join(opts.out, "report.json"), JSON.stringify(tuneJson(result), null, 2));
-  await writeFile(join(opts.out, "report.html"), generateHtmlReport("Tune Run", { tuneResult: result, prompts: finalPrompts }));
-  await writeFile(join(opts.out, "descriptions.diff"), descriptionDiff(result));
-  await savePrompts(join(opts.out, "prompts.json"), tools, finalPrompts);
+  await save(opts.out, {
+    "report.md": tuneReport(result),
+    "report.json": JSON.stringify(tuneJson(result), null, 2),
+    "report.html": generateHtmlReport("Tune Run", { tuneResult: result, prompts: finalPrompts }),
+    "descriptions.diff": descriptionDiff(result),
+    "prompts.json": promptFile(tools, finalPrompts),
+  });
   console.log(tuneReport(result));
   console.error(`Saved report.md, report.json, report.html, descriptions.diff, prompts.json to ${opts.out}/. ${budget.calls} model calls used.`);
 });
+
+// ---------- demo ----------
+program
+  .command("demo")
+  .description("See what Toolright does in a few seconds: no server, no model, no API key")
+  .option("-m, --model <spec>", "run it for real with this model instead of replaying recorded answers")
+  .option("-o, --out <dir>", "also save the example tools, prompts, results and an HTML report here")
+  .option("--yes", "skip the cost confirmation")
+  .action(async (opts) => {
+    const data = await loadDemo();
+    let runs;
+    if (opts.model) {
+      const provider = createProvider(opts.model);
+      await confirmCost([provider], { scored: data.prompts.length * 2, preflight: 1 }, data.before, !!opts.yes);
+      const budget = new Budget();
+      await preflight([provider], undefined, data.before, budget);
+      runs = await liveRuns(data, provider, budget, (label, d, t) => progress(`${provider.id} ${label}`)(d, t));
+    } else {
+      runs = await recordedRuns();
+    }
+    console.log(await demoText(data, runs));
+    if (opts.out) {
+      const json = (v: unknown) => JSON.stringify(v, null, 2) + "\n";
+      const label = (r: EvalResult, when: string) => ({ ...r, model: `${r.model} (${when})` });
+      await save(opts.out, {
+        "tools-before.json": json(data.before),
+        "tools-after.json": json(data.after),
+        "prompts.json": promptFile(data.before, data.prompts),
+        "before.json": json(runs.before),
+        "after.json": json(runs.after),
+        "demo.html": generateHtmlReport("Demo", { evalResults: [label(runs.before.results[0]!, "before"), label(runs.after.results[0]!, "after")], prompts: data.prompts }),
+      });
+      log(`Saved to ${opts.out}/. Open demo.html, or try: toolright compare ${opts.out}/before.json ${opts.out}/after.json`);
+    }
+  });
 
 // ---------- ingest-logs ----------
 program

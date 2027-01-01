@@ -1,0 +1,811 @@
+{
+  "schemaVersion": 1,
+  "toolright": "0.1.1",
+  "run": {
+    "seed": 1,
+    "repeats": 1,
+    "policy": "auto",
+    "modelCalls": 41,
+    "datasetHash": "ac20fe4a07cc71c8",
+    "toolsHash": "4d175bca597b5c77",
+    "tools": 8
+  },
+  "summary": [
+    {
+      "model": "ollama:qwen2.5:3b",
+      "complete": true,
+      "n": 40,
+      "correct": 36,
+      "errors": 0,
+      "accuracy": 0.9,
+      "ci": [
+        0.7694792561952611,
+        0.9604211124044252
+      ],
+      "incorrectCalls": 2,
+      "missedCalls": 0,
+      "unnecessaryCalls": 2,
+      "negatives": 8,
+      "latencyMs": {
+        "mean": 9254.827500000003,
+        "p50": 9018.2,
+        "p95": 11553.9
+      },
+      "tokens": {
+        "input": 24398,
+        "output": 1071,
+        "reportedCalls": 40
+      },
+      "costUsd": null
+    }
+  ],
+  "results": [
+    {
+      "model": "ollama:qwen2.5:3b",
+      "items": [
+        {
+          "promptId": "close_item#0",
+          "expected": "close_item",
+          "picked": "resolve_item",
+          "correct": false,
+          "repeat": 0,
+          "latencyMs": 9462.4,
+          "usage": {
+            "input": 609,
+            "output": 22
+          }
+        },
+        {
+          "promptId": "close_item#1",
+          "expected": "close_item",
+          "picked": "close_item",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8250,
+          "usage": {
+            "input": 611,
+            "output": 22
+          }
+        },
+        {
+          "promptId": "close_item#2",
+          "expected": "close_item",
+          "picked": "close_item",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8313.6,
+          "usage": {
+            "input": 610,
+            "output": 23
+          }
+        },
+        {
+          "promptId": "close_item#3",
+          "expected": "close_item",
+          "picked": "close_item",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8567.9,
+          "usage": {
+            "input": 612,
+            "output": 23
+          }
+        },
+        {
+          "promptId": "resolve_item#0",
+          "expected": "resolve_item",
+          "picked": "resolve_item",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 10459.5,
+          "usage": {
+            "input": 611,
+            "output": 24
+          }
+        },
+        {
+          "promptId": "resolve_item#1",
+          "expected": "resolve_item",
+          "picked": "resolve_item",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9751.5,
+          "usage": {
+            "input": 610,
+            "output": 23
+          }
+        },
+        {
+          "promptId": "resolve_item#2",
+          "expected": "resolve_item",
+          "picked": "resolve_item",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 10024,
+          "usage": {
+            "input": 611,
+            "output": 21
+          }
+        },
+        {
+          "promptId": "resolve_item#3",
+          "expected": "resolve_item",
+          "picked": "resolve_item",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9177.9,
+          "usage": {
+            "input": 613,
+            "output": 23
+          }
+        },
+        {
+          "promptId": "remove_member#0",
+          "expected": "remove_member",
+          "picked": "remove_member",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8514.6,
+          "usage": {
+            "input": 609,
+            "output": 22
+          }
+        },
+        {
+          "promptId": "remove_member#1",
+          "expected": "remove_member",
+          "picked": "remove_member",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9204.9,
+          "usage": {
+            "input": 611,
+            "output": 22
+          }
+        },
+        {
+          "promptId": "remove_member#2",
+          "expected": "remove_member",
+          "picked": "deactivate_member",
+          "correct": false,
+          "repeat": 0,
+          "latencyMs": 9271.6,
+          "usage": {
+            "input": 613,
+            "output": 23
+          }
+        },
+        {
+          "promptId": "remove_member#3",
+          "expected": "remove_member",
+          "picked": "remove_member",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9562.8,
+          "usage": {
+            "input": 608,
+            "output": 24
+          }
+        },
+        {
+          "promptId": "deactivate_member#0",
+          "expected": "deactivate_member",
+          "picked": "deactivate_member",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 7909.2,
+          "usage": {
+            "input": 615,
+            "output": 21
+          }
+        },
+        {
+          "promptId": "deactivate_member#1",
+          "expected": "deactivate_member",
+          "picked": "deactivate_member",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 10243.6,
+          "usage": {
+            "input": 612,
+            "output": 25
+          }
+        },
+        {
+          "promptId": "deactivate_member#2",
+          "expected": "deactivate_member",
+          "picked": "deactivate_member",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8460.4,
+          "usage": {
+            "input": 609,
+            "output": 23
+          }
+        },
+        {
+          "promptId": "deactivate_member#3",
+          "expected": "deactivate_member",
+          "picked": "deactivate_member",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 6984.3,
+          "usage": {
+            "input": 610,
+            "output": 22
+          }
+        },
+        {
+          "promptId": "find_customer#0",
+          "expected": "find_customer",
+          "picked": "find_customer",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 7747.1,
+          "usage": {
+            "input": 604,
+            "output": 31
+          }
+        },
+        {
+          "promptId": "find_customer#1",
+          "expected": "find_customer",
+          "picked": "find_customer",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9453.3,
+          "usage": {
+            "input": 607,
+            "output": 24
+          }
+        },
+        {
+          "promptId": "find_customer#2",
+          "expected": "find_customer",
+          "picked": "find_customer",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 11826.4,
+          "usage": {
+            "input": 605,
+            "output": 21
+          }
+        },
+        {
+          "promptId": "find_customer#3",
+          "expected": "find_customer",
+          "picked": "find_customer",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8190.1,
+          "usage": {
+            "input": 613,
+            "output": 26
+          }
+        },
+        {
+          "promptId": "lookup_customer#0",
+          "expected": "lookup_customer",
+          "picked": "lookup_customer",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9259.7,
+          "usage": {
+            "input": 606,
+            "output": 25
+          }
+        },
+        {
+          "promptId": "lookup_customer#1",
+          "expected": "lookup_customer",
+          "picked": "lookup_customer",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8538.2,
+          "usage": {
+            "input": 610,
+            "output": 24
+          }
+        },
+        {
+          "promptId": "lookup_customer#2",
+          "expected": "lookup_customer",
+          "picked": "lookup_customer",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9014.2,
+          "usage": {
+            "input": 610,
+            "output": 23
+          }
+        },
+        {
+          "promptId": "lookup_customer#3",
+          "expected": "lookup_customer",
+          "picked": "lookup_customer",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8695.2,
+          "usage": {
+            "input": 606,
+            "output": 26
+          }
+        },
+        {
+          "promptId": "send_alert#0",
+          "expected": "send_alert",
+          "picked": "send_alert",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8056.7,
+          "usage": {
+            "input": 608,
+            "output": 31
+          }
+        },
+        {
+          "promptId": "send_alert#1",
+          "expected": "send_alert",
+          "picked": "send_alert",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8212.3,
+          "usage": {
+            "input": 607,
+            "output": 30
+          }
+        },
+        {
+          "promptId": "send_alert#2",
+          "expected": "send_alert",
+          "picked": "send_alert",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8977.2,
+          "usage": {
+            "input": 608,
+            "output": 31
+          }
+        },
+        {
+          "promptId": "send_alert#3",
+          "expected": "send_alert",
+          "picked": "send_alert",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8651.7,
+          "usage": {
+            "input": 613,
+            "output": 36
+          }
+        },
+        {
+          "promptId": "send_notice#0",
+          "expected": "send_notice",
+          "picked": "send_notice",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9018.2,
+          "usage": {
+            "input": 611,
+            "output": 31
+          }
+        },
+        {
+          "promptId": "send_notice#1",
+          "expected": "send_notice",
+          "picked": "send_notice",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 7956.7,
+          "usage": {
+            "input": 610,
+            "output": 30
+          }
+        },
+        {
+          "promptId": "send_notice#2",
+          "expected": "send_notice",
+          "picked": "send_notice",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 10564.7,
+          "usage": {
+            "input": 612,
+            "output": 32
+          }
+        },
+        {
+          "promptId": "send_notice#3",
+          "expected": "send_notice",
+          "picked": "send_notice",
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9704.5,
+          "usage": {
+            "input": 607,
+            "output": 35
+          }
+        },
+        {
+          "promptId": "none#0",
+          "expected": "__none__",
+          "picked": null,
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9122.7,
+          "usage": {
+            "input": 609,
+            "output": 30
+          }
+        },
+        {
+          "promptId": "none#1",
+          "expected": "__none__",
+          "picked": null,
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9656.4,
+          "usage": {
+            "input": 616,
+            "output": 17
+          }
+        },
+        {
+          "promptId": "none#2",
+          "expected": "__none__",
+          "picked": null,
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 9673.4,
+          "usage": {
+            "input": 610,
+            "output": 23
+          }
+        },
+        {
+          "promptId": "none#3",
+          "expected": "__none__",
+          "picked": null,
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 8804.2,
+          "usage": {
+            "input": 611,
+            "output": 25
+          }
+        },
+        {
+          "promptId": "none#4",
+          "expected": "__none__",
+          "picked": null,
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 11553.9,
+          "usage": {
+            "input": 606,
+            "output": 33
+          }
+        },
+        {
+          "promptId": "none#5",
+          "expected": "__none__",
+          "picked": null,
+          "correct": true,
+          "repeat": 0,
+          "latencyMs": 14821.3,
+          "usage": {
+            "input": 614,
+            "output": 79
+          }
+        },
+        {
+          "promptId": "none#6",
+          "expected": "__none__",
+          "picked": "send_notice",
+          "correct": false,
+          "repeat": 0,
+          "latencyMs": 8646.9,
+          "usage": {
+            "input": 613,
+            "output": 24
+          }
+        },
+        {
+          "promptId": "none#7",
+          "expected": "__none__",
+          "picked": "close_item",
+          "correct": false,
+          "repeat": 0,
+          "latencyMs": 9889.9,
+          "usage": {
+            "input": 608,
+            "output": 21
+          }
+        }
+      ]
+    }
+  ],
+  "prompts": [
+    {
+      "id": "close_item#0",
+      "text": "We decided not to build this feature request, shut it down.",
+      "expected": "close_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "close_item#1",
+      "text": "This ticket is a duplicate of one we already have, close it out.",
+      "expected": "close_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "close_item#2",
+      "text": "That bug report is obsolete since we dropped the product, close it.",
+      "expected": "close_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "close_item#3",
+      "text": "Out of scope for this quarter, so close the item without doing the work.",
+      "expected": "close_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "resolve_item#0",
+      "text": "The login bug was fixed in the latest release, mark it as resolved.",
+      "expected": "resolve_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "resolve_item#1",
+      "text": "We shipped the dark mode feature yesterday, mark that item as done.",
+      "expected": "resolve_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "resolve_item#2",
+      "text": "The patch for the crash is merged and deployed, so resolve the ticket.",
+      "expected": "resolve_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "resolve_item#3",
+      "text": "I finished the migration work for item 5521, mark it resolved.",
+      "expected": "resolve_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "remove_member#0",
+      "text": "Delete the account of the spam user permanently, wipe their data.",
+      "expected": "remove_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "remove_member#1",
+      "text": "This person requested deletion of all their data under GDPR, remove them completely.",
+      "expected": "remove_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "remove_member#2",
+      "text": "Erase the test member accounts we created, we don't need them at all.",
+      "expected": "remove_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "remove_member#3",
+      "text": "Remove this member for good, including everything they ever posted.",
+      "expected": "remove_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "deactivate_member#0",
+      "text": "Sam is going on a long leave, turn off their access for now but keep their data.",
+      "expected": "deactivate_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "deactivate_member#1",
+      "text": "Suspend this member's login while we investigate, we may reinstate them.",
+      "expected": "deactivate_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "deactivate_member#2",
+      "text": "Lock out the contractor whose contract ended, but keep their records.",
+      "expected": "deactivate_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "deactivate_member#3",
+      "text": "Disable Priya's account temporarily, she'll be back in March.",
+      "expected": "deactivate_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "find_customer#0",
+      "text": "Who is the customer named Maria Gonzalez?",
+      "expected": "find_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "find_customer#1",
+      "text": "Search for customers with the email domain acme.com.",
+      "expected": "find_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "find_customer#2",
+      "text": "Find anyone called Chen in our customer base.",
+      "expected": "find_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "find_customer#3",
+      "text": "I only remember her first name was Olivia and she is from Toronto, find her.",
+      "expected": "find_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "lookup_customer#0",
+      "text": "Pull up customer C-1042.",
+      "expected": "lookup_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "lookup_customer#1",
+      "text": "Get the full record for customer ID 88213.",
+      "expected": "lookup_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "lookup_customer#2",
+      "text": "Show me the account details of customer number 5530.",
+      "expected": "lookup_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "lookup_customer#3",
+      "text": "Open customer CUST-7781.",
+      "expected": "lookup_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_alert#0",
+      "text": "Production is down, page the on-call engineer right now.",
+      "expected": "send_alert",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_alert#1",
+      "text": "The database is on fire, wake someone up immediately.",
+      "expected": "send_alert",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_alert#2",
+      "text": "Site latency is through the roof, alert on-call now.",
+      "expected": "send_alert",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_alert#3",
+      "text": "Payments are failing for everyone, this is an emergency, get the engineers paged.",
+      "expected": "send_alert",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_notice#0",
+      "text": "Let everyone know the all-hands moves to 3pm on Thursday.",
+      "expected": "send_notice",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_notice#1",
+      "text": "Announce that the office will be closed next Monday for the holiday.",
+      "expected": "send_notice",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_notice#2",
+      "text": "Post a heads-up that the wiki will be read-only this weekend for maintenance.",
+      "expected": "send_notice",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_notice#3",
+      "text": "Send a friendly reminder that timesheets are due Friday.",
+      "expected": "send_notice",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#0",
+      "text": "What is the general difference between closing a ticket and resolving one?",
+      "expected": "__none__",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#1",
+      "text": "Draft a friendly apology for a late delivery. Just show me the text, don't send it.",
+      "expected": "__none__",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#2",
+      "text": "Thanks, the alert has already been handled, nothing more to do.",
+      "expected": "__none__",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#3",
+      "text": "How many people are usually on an on-call rotation at a small company?",
+      "expected": "__none__",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#4",
+      "text": "Suggest three names for our new customer newsletter.",
+      "expected": "__none__",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#5",
+      "text": "Is it better to deactivate or delete accounts when someone leaves? I just want your opinion.",
+      "expected": "__none__",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#6",
+      "text": "Rewrite this to sound more formal: 'hey team, server's back up'.",
+      "expected": "__none__",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#7",
+      "text": "I already looked up that customer myself, so never mind.",
+      "expected": "__none__",
+      "kind": "near-miss",
+      "split": "test"
+    }
+  ]
+}

@@ -131,19 +131,20 @@ class EvalReport:
         ]
 
     def compare(
-        self, baseline: "EvalReport", max_drop: float = 0.05, *, allow_incomplete: bool = False, allow_mismatch: bool = False,
+        self, baseline: "EvalReport", max_drop: float = 0.05, *, min_coverage: float = 0.5,
+        allow_incomplete: bool = False, allow_mismatch: bool = False,
     ) -> "Comparison":
         """Compare with an earlier report. ``regressed`` is true if any model lost more than ``max_drop``.
 
-        Raises EvaluationError when there can be no fair verdict: a run is incomplete, or the seed,
-        repeats or instructions differ. The ``allow_`` options compare anyway and add a warning.
+        Raises EvaluationError when there can be no fair verdict: a run is incomplete, the seed,
+        repeats or instructions differ, or less than ``min_coverage`` of the baseline's prompts remain. The ``allow_`` options compare anyway and add a warning.
         """
         extra = ["--allow-incomplete"] * allow_incomplete + ["--allow-mismatch"] * allow_mismatch
         with tempfile.TemporaryDirectory(prefix="toolright-") as tmp:
             old, new = Path(tmp, "baseline.json"), Path(tmp, "current.json")
             baseline.save(old)
             self.save(new)
-            out = _run(["compare", str(old), str(new), "--max-drop", str(max_drop), "--no-fail", "--json", *extra], None, False)
+            out = _run(["compare", str(old), str(new), "--max-drop", str(max_drop), "--min-coverage", str(min_coverage), "--no-fail", "--json", *extra], None, False)
         return Comparison(json.loads(out))
 
     def __str__(self) -> str:

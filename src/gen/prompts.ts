@@ -215,9 +215,13 @@ export async function generatePrompts(provider: Provider, tools: ToolInfo[], opt
   return assignSplits(raw, opts.seed);
 }
 
-export async function savePrompts(path: string, tools: ToolInfo[], prompts: TestPrompt[]): Promise<void> {
+export function promptFile(tools: ToolInfo[], prompts: TestPrompt[]): string {
   const file: PromptFile = { version: 1, toolNames: tools.map((t) => t.name), prompts };
-  await writeFile(path, JSON.stringify(file, null, 2) + "\n", "utf8");
+  return JSON.stringify(file, null, 2) + "\n";
+}
+
+export async function savePrompts(path: string, tools: ToolInfo[], prompts: TestPrompt[]): Promise<void> {
+  await writeFile(path, promptFile(tools, prompts), "utf8");
 }
 
 export interface LoadPromptOptions {

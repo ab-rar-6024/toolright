@@ -38,6 +38,8 @@ try {
   const tools = join(root, "fixtures/confusing-tools.json");
   check(run(toolright, ["lint", "--tools", tools, "--fail-on", "none"], { env }).includes("5 tools checked"), "lint works");
 
+  check(run(toolright, ["demo"], { env }).includes("TOOLRIGHT DEMO"), "the demo and its data are in the package");
+
   writeFileSync(join(tmp, "sdk.py"), [
     "import sys",
     "from toolright import Evaluator",

@@ -1,8 +1,8 @@
 # Developer trial
 
-Toolright v0.1.0 should not be widely announced until at least three developers who did not build it have completed this. It takes about 30 minutes on your own MCP server. Please don't ask the maintainers for help before step 5: where you get stuck is the result.
+Toolright should not be widely announced until at least three developers who did not build it have completed this. It takes about 30 minutes on your own MCP server. Please don't ask the maintainers for help before step 5: where you get stuck is the result.
 
-1. Install with `pip install toolright` or `npm install -g toolright`. You need Node.js 22.12+ either way. Check that `toolright --version` prints 0.1.1 or later.
+1. Install with `pip install toolright` or `npm install -g toolright`. You need Node.js 22.12+ either way. Check that `toolright --version` prints 0.1.2 or later.
 2. Run `toolright lint` on a server you know well.
 3. Write 10 or more prompts, including two that need no tool (`"expected": "none"`), and run `toolright eval` with a local Ollama model.
 4. Make one tool description worse, evaluate again into another folder, and run `toolright compare`.
@@ -34,4 +34,6 @@ A second AI-assisted trial of the published v0.1.0 was sent to the maintainer by
 
 - Found that `compare` passed an unfinished run, and that the call plan was one short. Both are fixed.
 - Found `lint` over-warning about opposite actions such as clock in / clock out. Fixed.
-- Over eight seeds, good descriptions scored 233/240 and vague ones 234/240. For that model and server, description quality made no measurable difference: clear tool names were enough.
+- **Withdrawn:** an eight-seed comparison of good and vague descriptions, quoted here earlier as 233/240 and 234/240. The author later found that both sides had used the same descriptions, so it says nothing about description quality.
+
+The same author retested v0.1.1, also AI-assisted, and confirmed those fixes. It led to these changes: results are no longer overwritten silently, `compare` refuses the same file twice and low prompt overlap, its messages are clearer, it accepts folders, and `toolright demo` exists. In that retest the original descriptions scored 28/30 and a vague clock-in description 29/30, too close to tell apart.

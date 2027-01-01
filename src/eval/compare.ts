@@ -1,4 +1,6 @@
 import type { TestPrompt } from "../gen/prompts.js";
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import { readJson } from "../io.js";
 import { dict } from "../util.js";
 import { modelMetrics, pairedCompare, type ModelMetrics, type Paired } from "./metrics.js";
@@ -8,7 +10,13 @@ import { MAX_ERROR_RATE, perTool, type EvalResult, type Item } from "./run.js";
 export interface LoadedEval {
   results: EvalResult[];
   prompts: TestPrompt[];
-  run?: { policy?: string; seed?: number; repeats?: number };
+  run?: { policy?: string; seed?: number; repeats?: number; toolsHash?: string };
+}
+
+/** Accept the folder `eval -o` wrote as well as the file inside it. */
+export async function evalPath(path: string): Promise<string> {
+  const s = await stat(path).catch(() => undefined);
+  return s?.isDirectory() ? join(path, "eval.json") : path;
 }
 
 export async function loadEval(path: string): Promise<LoadedEval> {
@@ -54,14 +62,19 @@ export interface CompareOptions {
   allowIncomplete?: boolean;
   /** compare runs made with a different seed, repeats or instructions anyway */
   allowMismatch?: boolean;
+  /** smallest share of the baseline's prompts that must also be in the current run */
+  minCoverage?: number;
 }
+
+/** Below this, most of what the baseline checked is no longer being checked. */
+export const DEFAULT_MIN_COVERAGE = 0.5;
 
 /** Why a run does not cover its prompts, or null if it does. Computed from the data, so it also catches old files. */
 function gap(name: string, r: EvalResult, shared: ReadonlySet<string>): string | null {
   const items = r.items.filter((i) => shared.has(i.promptId));
   const scored = new Set(items.filter((i) => !i.error).map((i) => i.promptId)).size;
   const failed = items.filter((i) => i.error).length;
-  if (r.complete === false || scored < shared.size) return `${r.model}: the ${name} run is incomplete (${scored} of ${shared.size} shared prompts scored).`;
+  if (r.complete === false || scored < shared.size) return `${r.model}: the ${name} run is incomplete. It has answers for only ${scored} of the ${shared.size} matching prompts.`;
   if (failed / items.length > MAX_ERROR_RATE) return `${r.model}: ${failed} of ${items.length} API calls failed in the ${name} run.`;
   return null;
 }
@@ -80,6 +93,15 @@ export function compareEvals(base: LoadedEval, cur: LoadedEval, maxDrop: number,
   if (shared.size === 0) throw new Error("The two runs share no prompts, so they cannot be compared. Use the same --prompts file for both.");
   const skipped = Math.max(base.prompts.length, cur.prompts.length) - shared.size;
   if (skipped > 0) warnings.push(`${skipped} prompt(s) are not in both runs and were left out of the comparison.`);
+  const coverage = shared.size / base.prompts.length;
+  const minCoverage = opts.minCoverage ?? DEFAULT_MIN_COVERAGE;
+  if (coverage < minCoverage) {
+    problems.push(`Only ${shared.size} of the baseline's ${base.prompts.length} prompts are in the current run unchanged (${Math.floor(coverage * 100)}%, and at least ${Math.round(minCoverage * 100)}% is required).`);
+  }
+  if (base.run?.toolsHash && base.run.toolsHash === cur.run?.toolsHash) {
+    warnings.push("Both runs tested exactly the same tools, so any difference is model noise, not the effect of a change.");
+  }
+  if (JSON.stringify(base) === JSON.stringify(cur)) warnings.push("The two reports are identical. Check that you did not compare a report with a copy of itself.");
   for (const k of ["policy", "seed", "repeats"] as const) {
     const [a, b] = [base.run?.[k], cur.run?.[k]];
     if (a !== undefined && b !== undefined && a !== b) {
