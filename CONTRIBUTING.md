@@ -22,5 +22,5 @@ No test needs an API key or a model. `-m heuristic` runs the whole pipeline offl
 ## Releasing
 
 1. Set the same version in `package.json` (`npm version X --no-git-tag-version`), `python/pyproject.toml`, `python/src/toolright/_version.py`, `action.yml` and the README status line. A test fails if they differ.
-2. Update `CHANGELOG.md` and remove "not yet published" from the README status line.
+2. Update `CHANGELOG.md`.
 3. Publish a GitHub release tagged `vX`. CI tests every platform, then publishes to npm, then PyPI.

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2027-01-01)
 
 ### Added
 - `stress`: reply wording, tool order and distractor tests.

@@ -33,7 +33,7 @@
 
 ---
 
-> **Status: v0.1.0, alpha, not yet published** (npm, PyPI and the Action tag are still at v0.0.3). Run live with local Ollama models from two families (Qwen and Llama) and with Groq; see [live results](#live-results-so-far). Anthropic, OpenAI and Gemini are tested only against fake servers. Independent trials are [still open](docs/TRIAL.md).
+> **Status: v0.1.0, alpha.** Run live with local Ollama models from two families (Qwen and Llama) and with Groq; see [live results](#live-results-so-far). Anthropic, OpenAI and Gemini are tested only against fake servers. Independent trials are [still open](docs/TRIAL.md).
 
 ---
 
