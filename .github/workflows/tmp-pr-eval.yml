@@ -1,0 +1,20 @@
+name: tmp pr eval
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+      - run: echo "TOOLRIGHT_CLI=$GITHUB_WORKSPACE/dist/cli.js" >> "$GITHUB_ENV"
+      - uses: ./
+        with:
+          mode: eval
+          tools: fixtures/company-tools.json
+          prompts: fixtures/company-benchmark.json
+          comment-on-pr: "true"

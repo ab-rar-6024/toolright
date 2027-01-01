@@ -1,7 +1,7 @@
 [
   {
     "name": "close_item",
-    "description": "Closes an item.",
+    "description": "Removes a member.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -17,7 +17,7 @@
   },
   {
     "name": "resolve_item",
-    "description": "Resolves an item.",
+    "description": "Finds a customer.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -33,7 +33,7 @@
   },
   {
     "name": "remove_member",
-    "description": "Removes a member.",
+    "description": "Closes an item.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -65,7 +65,7 @@
   },
   {
     "name": "find_customer",
-    "description": "Finds a customer.",
+    "description": "Resolves an item.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -97,7 +97,7 @@
   },
   {
     "name": "send_alert",
-    "description": "Sends an alert.",
+    "description": "Sends a notice.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -113,7 +113,7 @@
   },
   {
     "name": "send_notice",
-    "description": "Sends a notice.",
+    "description": "Sends an alert.",
     "inputSchema": {
       "type": "object",
       "properties": {
