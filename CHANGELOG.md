@@ -16,7 +16,7 @@
 - **Node.js 22.12+ is required.** Earlier releases claimed 20+, but a dependency already needed 22.12.
 - **Datasets with `"expected": "none"` prompts score differently than in 0.0.x.** The model used to be told to always call a tool, which made those prompts unfair.
 - The Python launcher installs the engine into its own cache instead of using `npx`, and explains Node.js and npm problems.
-- Local models get 10 minutes per request instead of 2.
+- Local models get 10 minutes per request instead of 2, at most 2048 output tokens per tool choice, and one retry.
 - HTML reports redesigned, with light and dark modes.
 - PyPI is published after npm, and only when the release tag matches the package version.
 

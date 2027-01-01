@@ -3,6 +3,9 @@ import { HttpError, assertSafeBaseUrl, postJson, redact } from "./http.js";
 import { schemaProps } from "../util.js";
 import { makeNameMap, pickSystem, readUsage, type Pick, type PickOptions, type Provider } from "./types.js";
 
+/** Room for a short chain of thought plus a tool call. A reply cut off here counts as "no tool". */
+const LOCAL_PICK_TOKENS = 2048;
+
 export interface OpenAIOptions {
   id: string;
   baseUrl: string;
@@ -20,13 +23,15 @@ export function openaiProvider(o: OpenAIOptions): Provider {
   const base = o.baseUrl.replace(/\/+$/, "");
   // A local model on a CPU can take minutes per answer; a cloud API that slow is broken.
   const timeoutMs = o.local ? 600_000 : 120_000;
+  // At temperature 0 a local timeout repeats itself, so retrying it many times only wastes hours.
+  const retries = o.local ? 1 : 4;
   const scrub = (m: string) => redact(m, [o.apiKey]);
   const headers: Record<string, string> = o.apiKey ? { authorization: `Bearer ${o.apiKey}` } : {};
 
   async function chat(body: Record<string, unknown>, temperature: number | undefined, onLatency?: (ms: number) => void): Promise<any> {
     const withTemp = temperature === undefined ? body : { ...body, temperature };
     try {
-      return await postJson(`${base}/chat/completions`, headers, withTemp, { onLatency, timeoutMs });
+      return await postJson(`${base}/chat/completions`, headers, withTemp, { onLatency, timeoutMs, retries });
     } catch (e) {
       if (e instanceof HttpError && e.status === 400) {
         // some servers don't support JSON mode: retry without it
@@ -36,7 +41,7 @@ export function openaiProvider(o: OpenAIOptions): Provider {
         }
         // some newer models only accept the default temperature
         if (temperature !== undefined && /temperature/i.test(e.body)) {
-          return postJson(`${base}/chat/completions`, headers, body, { onLatency, timeoutMs });
+          return postJson(`${base}/chat/completions`, headers, body, { onLatency, timeoutMs, retries });
         }
       }
       throw e;
@@ -67,6 +72,8 @@ export function openaiProvider(o: OpenAIOptions): Provider {
               },
             })),
             tool_choice: "auto",
+            // Small local models can ramble without end. Cloud APIs cap output themselves, and some reject max_tokens.
+            ...(o.local ? { max_tokens: LOCAL_PICK_TOKENS } : {}),
           },
           0,
           (ms) => (latencyMs = ms),

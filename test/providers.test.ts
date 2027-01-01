@@ -79,6 +79,15 @@ describe("openai-compatible provider", () => {
     expect(res.error).not.toContain("sk-secret");
   });
 
+  it("caps output for local models only, so a rambling one can't hang a run", async () => {
+    const f = await fake(() => ({ json: { choices: [{ message: { content: "blah" }, finish_reason: "length" }] } }));
+    const o = { id: "x", baseUrl: f.url, model: "m" };
+    expect((await openaiProvider({ ...o, local: true }).pick(tools, "hi")).tool).toBeNull();
+    await openaiProvider(o).pick(tools, "hi");
+    expect(f.seen[0]!.body.max_tokens).toBe(2048);
+    expect("max_tokens" in f.seen[1]!.body).toBe(false); // newer OpenAI models reject it
+  });
+
   it("complete() returns text", async () => {
     const f = await fake(() => ({ json: { choices: [{ message: { content: "hello" } }] } }));
     expect(await openaiProvider({ id: "x", baseUrl: f.url, model: "m" }).complete("s", "u")).toBe("hello");
