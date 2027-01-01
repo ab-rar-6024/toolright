@@ -2,7 +2,15 @@
 
 Toolright v0.1.0 should not be announced until at least three developers who did not build it have completed this. It takes about 30 minutes on your own MCP server. Please don't ask the maintainers for help before step 5: where you get stuck is the result.
 
-1. Install with `pip install toolright` or `npm install -g toolright`.
+1. Get the code. v0.1.0 is not on npm or PyPI yet, so installing from there gives you the old version. You need Node.js 22.12+.
+   ```bash
+   git clone https://github.com/ab-rar-6024/toolright
+   cd toolright
+   npm install
+   npm run build
+   node dist/cli.js lint --tools fixtures/company-tools.json
+   ```
+   Wherever the docs say `toolright`, run `node dist/cli.js`.
 2. Run `toolright lint` on a server you know well.
 3. Write 10 or more prompts, including two that need no tool (`"expected": "none"`), and run `toolright eval` with a local Ollama model.
 4. Make one tool description worse, evaluate again into another folder, and run `toolright compare`.
