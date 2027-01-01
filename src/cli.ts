@@ -5,14 +5,18 @@ import { createInterface } from "node:readline/promises";
 import { Command, InvalidArgumentError } from "commander";
 import { attachBranding } from "./brand.js";
 import { VERSION } from "./version.js";
-import { Budget, BudgetExceeded, estimateTokensPerCall, evaluate } from "./eval/run.js";
+import { compareEvals, loadEval } from "./eval/compare.js";
+import { evalDocument, parsePrice, type Price } from "./eval/metrics.js";
+import { Budget, BudgetExceeded, defaultPolicy, estimateTokensPerCall, evaluate, summarize, type EvalResult } from "./eval/run.js";
+import { samplePrompts, stress, stressCalls, SUITES, worstDrop, type StressResult, type Suite } from "./eval/stress.js";
+import { builtinNegatives, MAX_NEGATIVES } from "./gen/negatives.js";
 import { generatePrompts, loadPrompts, promptCoverage, savePrompts, type TestPrompt } from "./gen/prompts.js";
 import { exitCode, formatLint, formatLintMarkdown, lint } from "./lint/index.js";
 import { siblingMap, type SimilarityMethod } from "./lint/overlap.js";
 import type { Severity } from "./lint/structure.js";
 import { loadTools, type ToolInfo, type ToolSource } from "./mcp/connect.js";
 import { createProvider, type Provider } from "./providers/index.js";
-import { descriptionDiff, evalReport, generateHtmlReport, tuneJson, tuneReport } from "./report/index.js";
+import { compareReport, descriptionDiff, evalReport, generateHtmlReport, stressReport, tuneJson, tuneReport } from "./report/index.js";
 import { tune } from "./tune/index.js";
 import { ingestLogs } from "./gen/ingest.js";
 import { startMcpServer } from "./server.js";
@@ -24,6 +28,15 @@ program.name("toolright").description("Does your agent pick the right tool?").ve
 attachBranding(program, { version: VERSION });
 
 const log = (m: string) => console.error(m);
+
+/**
+ * Exit codes. 0: fine. 1: the command failed, or its result can't be trusted (also lint findings).
+ * 2: the run was sound but missed a quality gate you set (--min-accuracy, --max-drop).
+ */
+const EXIT_FAILED = 1;
+const EXIT_GATE = 2;
+/** Above this share of failed API calls, the remaining answers may not represent the prompt set. */
+const MAX_ERROR_RATE = 0.1;
 
 // ---------- option parsing ----------
 const posInt = (name: string) => (v: string) => {
@@ -38,6 +51,13 @@ const unit = (name: string) => (v: string) => {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0 || n > 1) throw new InvalidArgumentError(`${name} must be a number between 0 and 1 (got "${v}").`);
   return n;
+};
+const levels = (name: string) => (v: string) => v.split(",").map((s) => posInt(name)(s.trim()));
+const suiteList = (v: string): Suite[] => {
+  const out = v.split(",").map((s) => s.trim()) as Suite[];
+  const bad = out.find((s) => !SUITES.includes(s));
+  if (bad !== undefined) throw new InvalidArgumentError(`--suite must be a comma-separated list of ${SUITES.join(", ")} (got "${bad}").`);
+  return [...new Set(out)];
 };
 const collect = (v: string, prev: string[]) => [...prev, v];
 
@@ -100,7 +120,12 @@ async function preflight(providers: Provider[], rewriter: Provider | undefined, 
   for (const p of providers) {
     budget.charge();
     const r = await p.pick(tools, "Preflight check: pick any tool.");
-    if (r.error) throw new Error(`${p.id} failed a test call: ${r.error}`);
+    if (r.error) {
+      const local = p.id.startsWith("ollama:");
+      const hint = local && /404|not found/i.test(r.error) ? `\nDownload it first: ollama pull ${p.id.slice("ollama:".length)}`
+        : local && /cannot connect/i.test(r.error) ? "\nStart Ollama, or install it from https://ollama.com" : "";
+      throw new Error(`${p.id} failed a test call: ${r.error.trim()}${hint}`);
+    }
   }
   if (rewriter) {
     budget.charge();
@@ -242,7 +267,23 @@ function buildProviders(specs: string[]): Provider[] {
  * Generation costs model calls, so callers confirm the cost BEFORE calling generate().
  */
 async function maybeLoadPrompts(opts: any, tools: ToolInfo[]): Promise<TestPrompt[] | null> {
-  return opts.prompts ? loadPrompts(opts.prompts, tools, opts.seed) : null;
+  return opts.prompts
+    ? loadPrompts(opts.prompts, tools, opts.seed, { skipUnknownTools: !!opts.skipUnknownTools, onWarn: (m) => log(`warning: ${m}`) })
+    : null;
+}
+
+/** Explain and flag results that should not be read as a finished measurement. */
+function checkTrustworthy(results: EvalResult[], expectedModels: number): void {
+  const fail = (m: string) => {
+    log(`error: ${m}`);
+    process.exitCode = EXIT_FAILED;
+  };
+  if (results.length < expectedModels || results.some((r) => r.complete === false)) fail("the run is incomplete, so its numbers cover only part of the prompts.");
+  for (const r of results) {
+    const s = summarize(r.items);
+    const total = s.n + s.errors;
+    if (total > 0 && s.errors / total > MAX_ERROR_RATE) fail(`${r.model}: ${s.errors} of ${total} API calls failed. First error: ${r.items.find((i) => i.error)!.error}`);
+  }
 }
 
 const progress = (label: string) => (done: number, total: number) => {
@@ -251,51 +292,162 @@ const progress = (label: string) => (done: number, total: number) => {
 };
 
 // ---------- eval (Tier 2/3) ----------
-evalOptions(withServer(program.command("eval").description("Measure how often each model picks the correct tool").option("-o, --out <dir>", "write report here", "toolright-out"))).action(
-  async (server: string[], opts) => {
-    const tools = await loadTools(source(opts, server));
-    requireComparable(tools);
-    const providers = buildProviders(opts.model);
-    let prompts = await maybeLoadPrompts(opts, tools);
-    const generator = prompts ? undefined : createProvider(opts.generator ?? opts.model[0]);
-    const nPrompts = prompts ? prompts.length : tools.length * (opts.perTool + opts.nearMiss);
-    await confirmCost(generator ? [...providers, generator] : providers, nPrompts * opts.repeats * providers.length + (generator ? tools.length : 0), tools, !!opts.yes);
+evalOptions(
+  withServer(
+    program
+      .command("eval")
+      .description("Measure how often each model picks the correct tool (repeat --model to compare models)")
+      .option("-o, --out <dir>", "write report here", "toolright-out")
+      .option("--negatives <n>", `also ask n built-in prompts that need no tool (max ${MAX_NEGATIVES})`, posInt("--negatives"))
+      .option("--price <model=in,out>", "USD per million input,output tokens, to report cost (repeatable)", collect, [] as string[])
+      .option("--min-accuracy <n>", "exit 2 if any model scores below this (0-1)", unit("--min-accuracy"))
+      .option("--skip-unknown-tools", "drop prompts whose expected tool is not in the tool list instead of failing")
+      .option("--json", "print the JSON report instead of Markdown"),
+  ),
+).action(async (server: string[], opts) => {
+  const prices = new Map<string, Price>((opts.price as string[]).map(parsePrice));
+  const tools = await loadTools(source(opts, server));
+  requireComparable(tools);
+  const providers = buildProviders(opts.model);
+  if (opts.negatives > MAX_NEGATIVES) throw new Error(`--negatives can be at most ${MAX_NEGATIVES}. Add your own prompts with "expected": "none" for more.`);
+  const negatives = builtinNegatives(opts.negatives ?? 0);
+  let prompts = await maybeLoadPrompts(opts, tools);
+  const generator = prompts ? undefined : createProvider(opts.generator ?? opts.model[0]);
+  const nPrompts = (prompts ? prompts.length : tools.length * (opts.perTool + opts.nearMiss)) + negatives.length;
+  await confirmCost(generator ? [...providers, generator] : providers, nPrompts * opts.repeats * providers.length + (generator ? tools.length : 0), tools, !!opts.yes);
 
-    const budget = new Budget(opts.maxCalls ?? Infinity);
-    await preflight(providers, generator, tools, budget);
-    if (!prompts && generator) {
-      log(`Generating prompts with ${generator.id}`);
-      prompts = await generate(generator, tools, opts, true);
-    }
-    const finalPrompts = prompts!;
+  const budget = new Budget(opts.maxCalls ?? Infinity);
+  await preflight(providers, generator, tools, budget);
+  if (!prompts && generator) {
+    log(`Generating prompts with ${generator.id}`);
+    prompts = await generate(generator, tools, opts, true);
+  }
+  const finalPrompts = [...prompts!, ...negatives];
   warnUncovered(finalPrompts, tools);
+  const policy = defaultPolicy(finalPrompts);
 
-    const results = [];
+  const results: EvalResult[] = [];
+  for (const p of providers) {
     try {
-      for (const p of providers) {
-        results.push(
-          await evaluate(p, tools, finalPrompts, {
-            repeats: opts.repeats,
-            concurrency: opts.concurrency ?? (p.local ? 1 : 4),
-            seed: opts.seed,
-            budget,
-            onProgress: progress(p.id),
-          }),
-        );
-      }
+      results.push(
+        await evaluate(p, tools, finalPrompts, {
+          repeats: opts.repeats,
+          concurrency: opts.concurrency ?? (p.local ? 1 : 4),
+          seed: opts.seed,
+          budget,
+          policy,
+          onProgress: progress(p.id),
+        }),
+      );
     } catch (e) {
       if (!(e instanceof BudgetExceeded)) throw e;
       log(e.message);
+      if (e.partial.length > 0) results.push({ model: p.id, items: e.partial, complete: false });
+      break;
     }
-    const md = evalReport(results, finalPrompts, opts.repeats);
-    await mkdir(opts.out, { recursive: true });
-    await writeFile(join(opts.out, "eval.md"), md);
-    await writeFile(join(opts.out, "eval.json"), JSON.stringify({ results, prompts: finalPrompts }, null, 2));
-    await writeFile(join(opts.out, "eval.html"), generateHtmlReport("Eval Run", { evalResults: results, prompts: finalPrompts }));
-    console.log(md);
-    console.error(`Saved to ${opts.out}/ (eval.md, eval.json, eval.html). ${budget.calls} model calls used.`);
-  },
-);
+  }
+  const md = evalReport(results, finalPrompts, opts.repeats, { prices, policy });
+  const doc = evalDocument(results, finalPrompts, tools, { seed: opts.seed, repeats: opts.repeats, policy, modelCalls: budget.calls }, prices);
+  await mkdir(opts.out, { recursive: true });
+  await writeFile(join(opts.out, "eval.md"), md);
+  await writeFile(join(opts.out, "eval.json"), JSON.stringify(doc, null, 2));
+  await writeFile(join(opts.out, "eval.html"), generateHtmlReport("Eval Run", { evalResults: results, prompts: finalPrompts, prices }));
+  console.log(opts.json ? JSON.stringify(doc, null, 2) : md);
+  log(`Saved to ${opts.out}/ (eval.md, eval.json, eval.html). ${budget.calls} model calls used.`);
+
+  if (opts.minAccuracy !== undefined) {
+    for (const m of doc.summary.filter((m) => m.accuracy < opts.minAccuracy)) {
+      log(`${m.model}: accuracy ${(m.accuracy * 100).toFixed(1)}% is below --min-accuracy ${(opts.minAccuracy * 100).toFixed(1)}%.`);
+      process.exitCode = EXIT_GATE;
+    }
+  }
+  checkTrustworthy(results, providers.length); // last: an untrustworthy run outranks a missed gate
+});
+
+// ---------- stress ----------
+withServer(
+  program
+    .command("stress")
+    .description("Test whether tool choice survives tricky wording, a different tool order and irrelevant tools")
+    .option("-m, --model <spec>", "model to test (repeatable), e.g. ollama:qwen2.5:3b", collect, [] as string[])
+    .requiredOption("--prompts <file>", "prompts file from `toolright gen` (or your own)")
+    .option("--suite <list>", `comma-separated: ${SUITES.join(", ")}`, suiteList, [...SUITES])
+    .option("--distractors <list>", "how many irrelevant tools to add, one run per number", levels("--distractors"), [5, 15])
+    .option("--max-prompts <n>", "sample at most this many prompts, spread evenly across tools", posInt("--max-prompts"))
+    .option("--max-drop <n>", "exit 2 if any test lowers accuracy by more than this (0-1)", unit("--max-drop"))
+    .option("--concurrency <n>", "parallel calls (default 1 for local models, 4 otherwise)", posInt("--concurrency"))
+    .option("--max-calls <n>", "hard cap on model calls", posInt("--max-calls"))
+    .option("--seed <n>", "random seed", anyInt("--seed"), 1)
+    .option("--yes", "skip the cost confirmation")
+    .option("--json", "print the JSON report instead of Markdown")
+    .option("-o, --out <dir>", "write report here", "toolright-out"),
+).action(async (server: string[], opts) => {
+  const tools = await loadTools(source(opts, server));
+  requireComparable(tools);
+  const providers = buildProviders(opts.model);
+  const loaded = await loadPrompts(opts.prompts, tools, opts.seed);
+  const prompts = samplePrompts(loaded, opts.maxPrompts ?? Infinity, opts.seed);
+  await confirmCost(providers, stressCalls(prompts, opts.suite, opts.distractors) * providers.length, tools, !!opts.yes);
+  const budget = new Budget(opts.maxCalls ?? Infinity);
+  await preflight(providers, undefined, tools, budget);
+
+  const results: StressResult[] = [];
+  for (const p of providers) {
+    results.push(
+      await stress(p, tools, prompts, {
+        suites: opts.suite,
+        distractorLevels: opts.distractors,
+        concurrency: opts.concurrency ?? (p.local ? 1 : 4),
+        seed: opts.seed,
+        budget,
+        onProgress: (label, d, t) => progress(`${p.id} ${label}`)(d, t),
+      }),
+    );
+  }
+  const md = stressReport(results, prompts.length);
+  const doc = { schemaVersion: 1, toolright: VERSION, seed: opts.seed, prompts: prompts.length, results };
+  await mkdir(opts.out, { recursive: true });
+  await writeFile(join(opts.out, "stress.md"), md);
+  await writeFile(join(opts.out, "stress.json"), JSON.stringify(doc, null, 2));
+  await writeFile(join(opts.out, "stress.html"), generateHtmlReport("Stress Test", { stressResults: results }));
+  console.log(opts.json ? JSON.stringify(doc, null, 2) : md);
+  log(`Saved to ${opts.out}/ (stress.md, stress.json, stress.html). ${budget.calls} model calls used.`);
+
+  if (opts.maxDrop !== undefined) {
+    for (const r of results) {
+      const w = worstDrop(r);
+      if (w && w.drop > opts.maxDrop + 1e-9) {
+        log(`${r.model}: "${w.name}" lowered accuracy by ${(w.drop * 100).toFixed(1)} points, more than --max-drop allows.`);
+        process.exitCode = EXIT_GATE;
+      }
+    }
+  }
+  for (const r of results) {
+    const parts = [r.baseline, ...[...(r.reply ?? []), ...(r.order?.positions ?? []), ...(r.distractors ?? [])].map((v) => v.summary)];
+    const errors = parts.reduce((n, s) => n + s.errors, 0);
+    const total = parts.reduce((n, s) => n + s.n + s.errors, 0);
+    if (errors / total > MAX_ERROR_RATE) {
+      log(`error: ${r.model}: ${errors} of ${total} API calls failed, so these numbers are unreliable.`);
+      process.exitCode = EXIT_FAILED;
+    }
+  }
+});
+
+// ---------- compare ----------
+program
+  .command("compare <baseline> <current>")
+  .description("Compare two eval.json files and exit 2 if tool selection got worse")
+  .option("--max-drop <n>", "largest accuracy drop allowed per model (0-1)", unit("--max-drop"), 0.05)
+  .option("--json", "print JSON instead of Markdown")
+  .option("-o, --out <file>", "also write the Markdown report to this file")
+  .option("--no-fail", "report a regression but still exit 0")
+  .action(async (baseline: string, current: string, opts) => {
+    const c = compareEvals(await loadEval(baseline), await loadEval(current), opts.maxDrop);
+    const md = compareReport(c);
+    if (opts.out) await writeFile(opts.out, md);
+    console.log(opts.json ? JSON.stringify(c, null, 2) : md);
+    if (c.regressed && opts.fail) process.exitCode = EXIT_GATE;
+  });
 
 // ---------- tune ----------
 evalOptions(
@@ -364,8 +516,7 @@ program
     }
     const prompts = await ingestLogs(file, allowed);
     if (prompts.length === 0) {
-      log(`No tool call prompts could be extracted from ${file}.`);
-      return;
+      throw new Error(`No tool call prompts could be extracted from ${file}.`);
     }
     await savePrompts(
       opts.out,

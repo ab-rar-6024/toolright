@@ -1,7 +1,62 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ["22.12.0", "24"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: python -m unittest discover -s python/tests -v
+      - name: Install the packages like a user would
+        run: node scripts/smoke.mjs
+        env:
+          PYTHON: python
+  python-oldest:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - run: npm ci
+      - run: npm run build
+      - run: python -m unittest discover -s python/tests -v
+  python-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - run: python -m build python
+      - run: twine check --strict python/dist/*
+  action:
+    name: GitHub Action (this checkout)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -10,17 +65,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
       - run: npm run build
-  python-launcher:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - run: echo "TOOLRIGHT_CLI=$GITHUB_WORKSPACE/dist/cli.js" >> "$GITHUB_ENV"
+      - uses: ./
         with:
-          python-version: "3.12"
-      - run: python -m unittest discover -s python/tests -v
-      - run: pip install build twine
-      - run: python -m build python
-      - run: twine check python/dist/*
+          tools: fixtures/confusing-tools.json
+          fail-on: error

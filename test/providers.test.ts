@@ -54,7 +54,8 @@ describe("openai-compatible provider", () => {
   it("returns null (not an error) when the model answers in text", async () => {
     const f = await fake(() => ({ json: { choices: [{ message: { content: "I would search." } }] } }));
     const res = await openaiProvider({ id: "x", baseUrl: f.url, model: "m" }).pick(tools, "hi");
-    expect(res).toEqual({ tool: null });
+    expect(res.tool).toBeNull();
+    expect(res.error).toBeUndefined();
   });
 
   it("retries without temperature when the model rejects it", async () => {

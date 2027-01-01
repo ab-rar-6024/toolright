@@ -49,7 +49,7 @@ export function createProvider(spec: string, env: NodeJS.ProcessEnv = process.en
 
   const preset = PRESETS[name];
   if (!preset) {
-    throw new Error(`Unknown provider "${name}". Available: ${PROVIDER_NAMES.join(", ")}`);
+    throw new Error(`Unknown provider "${name}". Available: ${PROVIDER_NAMES.join(", ")}. For a local Ollama model, write ollama:${spec}`);
   }
   let apiKey: string | undefined;
   if (preset.keyEnv) {

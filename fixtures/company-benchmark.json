@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "toolNames": [
+    "close_item",
+    "resolve_item",
+    "remove_member",
+    "deactivate_member",
+    "find_customer",
+    "lookup_customer",
+    "send_alert",
+    "send_notice"
+  ],
+  "prompts": [
+    {
+      "id": "close_item#0",
+      "text": "We decided not to build this feature request, shut it down.",
+      "expected": "close_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "close_item#1",
+      "text": "This ticket is a duplicate of one we already have, close it out.",
+      "expected": "close_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "close_item#2",
+      "text": "That bug report is obsolete since we dropped the product, close it.",
+      "expected": "close_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "close_item#3",
+      "text": "Out of scope for this quarter, so close the item without doing the work.",
+      "expected": "close_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "resolve_item#0",
+      "text": "The login bug was fixed in the latest release, mark it as resolved.",
+      "expected": "resolve_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "resolve_item#1",
+      "text": "We shipped the dark mode feature yesterday, mark that item as done.",
+      "expected": "resolve_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "resolve_item#2",
+      "text": "The patch for the crash is merged and deployed, so resolve the ticket.",
+      "expected": "resolve_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "resolve_item#3",
+      "text": "I finished the migration work for item 5521, mark it resolved.",
+      "expected": "resolve_item",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "remove_member#0",
+      "text": "Delete the account of the spam user permanently, wipe their data.",
+      "expected": "remove_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "remove_member#1",
+      "text": "This person requested deletion of all their data under GDPR, remove them completely.",
+      "expected": "remove_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "remove_member#2",
+      "text": "Erase the test member accounts we created, we don't need them at all.",
+      "expected": "remove_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "remove_member#3",
+      "text": "Remove this member for good, including everything they ever posted.",
+      "expected": "remove_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "deactivate_member#0",
+      "text": "Sam is going on a long leave, turn off their access for now but keep their data.",
+      "expected": "deactivate_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "deactivate_member#1",
+      "text": "Suspend this member's login while we investigate, we may reinstate them.",
+      "expected": "deactivate_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "deactivate_member#2",
+      "text": "Lock out the contractor whose contract ended, but keep their records.",
+      "expected": "deactivate_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "deactivate_member#3",
+      "text": "Disable Priya's account temporarily, she'll be back in March.",
+      "expected": "deactivate_member",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "find_customer#0",
+      "text": "Who is the customer named Maria Gonzalez?",
+      "expected": "find_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "find_customer#1",
+      "text": "Search for customers with the email domain acme.com.",
+      "expected": "find_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "find_customer#2",
+      "text": "Find anyone called Chen in our customer base.",
+      "expected": "find_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "find_customer#3",
+      "text": "I only remember her first name was Olivia and she is from Toronto, find her.",
+      "expected": "find_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "lookup_customer#0",
+      "text": "Pull up customer C-1042.",
+      "expected": "lookup_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "lookup_customer#1",
+      "text": "Get the full record for customer ID 88213.",
+      "expected": "lookup_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "lookup_customer#2",
+      "text": "Show me the account details of customer number 5530.",
+      "expected": "lookup_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "lookup_customer#3",
+      "text": "Open customer CUST-7781.",
+      "expected": "lookup_customer",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_alert#0",
+      "text": "Production is down, page the on-call engineer right now.",
+      "expected": "send_alert",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_alert#1",
+      "text": "The database is on fire, wake someone up immediately.",
+      "expected": "send_alert",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_alert#2",
+      "text": "Site latency is through the roof, alert on-call now.",
+      "expected": "send_alert",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_alert#3",
+      "text": "Payments are failing for everyone, this is an emergency, get the engineers paged.",
+      "expected": "send_alert",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_notice#0",
+      "text": "Let everyone know the all-hands moves to 3pm on Thursday.",
+      "expected": "send_notice",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_notice#1",
+      "text": "Announce that the office will be closed next Monday for the holiday.",
+      "expected": "send_notice",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_notice#2",
+      "text": "Post a heads-up that the wiki will be read-only this weekend for maintenance.",
+      "expected": "send_notice",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "send_notice#3",
+      "text": "Send a friendly reminder that timesheets are due Friday.",
+      "expected": "send_notice",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#0",
+      "text": "What is the general difference between closing a ticket and resolving one?",
+      "expected": "none",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#1",
+      "text": "Draft a friendly apology for a late delivery. Just show me the text, don't send it.",
+      "expected": "none",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#2",
+      "text": "Thanks, the alert has already been handled, nothing more to do.",
+      "expected": "none",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#3",
+      "text": "How many people are usually on an on-call rotation at a small company?",
+      "expected": "none",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#4",
+      "text": "Suggest three names for our new customer newsletter.",
+      "expected": "none",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#5",
+      "text": "Is it better to deactivate or delete accounts when someone leaves? I just want your opinion.",
+      "expected": "none",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#6",
+      "text": "Rewrite this to sound more formal: 'hey team, server's back up'.",
+      "expected": "none",
+      "kind": "near-miss",
+      "split": "test"
+    },
+    {
+      "id": "none#7",
+      "text": "I already looked up that customer myself, so never mind.",
+      "expected": "none",
+      "kind": "near-miss",
+      "split": "test"
+    }
+  ]
+}

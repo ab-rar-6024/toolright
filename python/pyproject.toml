@@ -4,20 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "toolright"
-version = "0.0.3"
-description = "Does your agent pick the right tool? Test MCP tool descriptions against real models. Python launcher for the Toolright Node.js CLI."
+version = "0.1.0"
+description = "Does your agent pick the right tool? Test MCP tool selection against local or cloud models, from Python or the command line."
 readme = "README.md"
 requires-python = ">=3.8"
 license = "MIT"
 license-files = ["LICENSE"]
 keywords = ["mcp", "model-context-protocol", "llm", "evaluation", "tool-calling", "agents"]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Environment :: Console",
   "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: JavaScript",
   "Topic :: Software Development :: Testing",
+  "Typing :: Typed",
 ]
 
 [project.urls]
@@ -31,3 +33,6 @@ toolright = "toolright:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+toolright = ["py.typed"]

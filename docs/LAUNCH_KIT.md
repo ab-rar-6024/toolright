@@ -103,7 +103,7 @@ This folder contains pre-written, high-impact launch posts ready to publish acro
 > You can also use it in your CI pipeline via GitHub Actions to comment on PRs whenever someone modifies tool descriptions:
 > 
 > ```yaml
-> - uses: ab-rar-6024/toolright@v0.0.3
+> - uses: ab-rar-6024/toolright@v0.1.0
 >   with:
 >     tools: "tools.json"
 >     comment-on-pr: "true"

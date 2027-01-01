@@ -1,6 +1,6 @@
 {
   "name": "toolright",
-  "version": "0.0.3",
+  "version": "0.1.0",
   "description": "Does your agent pick the right tool? Test MCP tool descriptions with real models and keep only the rewrites that help.",
   "type": "module",
   "bin": {
@@ -26,7 +26,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12.0"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

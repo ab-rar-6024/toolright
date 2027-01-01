@@ -1,4 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
+import { readJson } from "../io.js";
 import type { ToolInfo } from "../mcp/connect.js";
 import type { Provider } from "../providers/types.js";
 import { extractJson, hashString, mulberry32, schemaProps, shuffle, tokenize } from "../util.js";
@@ -11,6 +12,8 @@ export interface TestPrompt {
   text: string;
   /** the tool that is the correct answer */
   expected: string;
+  /** other answers that also count as correct, for genuinely ambiguous requests */
+  acceptable?: string[];
   /** "direct": plain request for this tool. "near-miss": phrased close to a similar tool but still needs this one. */
   kind: "direct" | "near-miss";
   split: Split;
@@ -217,20 +220,55 @@ export async function savePrompts(path: string, tools: ToolInfo[], prompts: Test
   await writeFile(path, JSON.stringify(file, null, 2) + "\n", "utf8");
 }
 
-export async function loadPrompts(path: string, tools: ToolInfo[], seed = 1): Promise<TestPrompt[]> {
-  const text = (await readFile(path, "utf8")).replace(/^\uFEFF/, "");
-  const parsed = JSON.parse(text);
-  const list: any[] = Array.isArray(parsed) ? parsed : parsed.prompts;
+export interface LoadPromptOptions {
+  /** drop prompts for tools that don't exist instead of failing (used to score an older tool list) */
+  skipUnknownTools?: boolean;
+  onWarn?: (message: string) => void;
+}
+
+/** True when `picked` (null = no tool) is a correct answer for this prompt. */
+export function isCorrect(p: Pick<TestPrompt, "expected" | "acceptable">, picked: string | null): boolean {
+  const matches = (want: string) => (want === NONE_TOOL || want === "none" ? picked === null : picked === want);
+  return matches(p.expected) || (p.acceptable ?? []).some(matches);
+}
+
+export const expectsNoTool = (p: Pick<TestPrompt, "expected">): boolean => p.expected === NONE_TOOL || p.expected === "none";
+
+export async function loadPrompts(path: string, tools: ToolInfo[], seed = 1, opts: LoadPromptOptions = {}): Promise<TestPrompt[]> {
+  const parsed = (await readJson(path)) as any;
+  let list: any[] = Array.isArray(parsed) ? parsed : parsed?.prompts;
   if (!Array.isArray(list)) throw new Error(`${path}: expected {"prompts": [...]}`);
   const names = new Set([...tools.map((t) => t.name), NONE_TOOL, "none"]);
+  if (opts.skipUnknownTools) {
+    const before = list.length;
+    list = list.filter((p) => typeof p?.expected !== "string" || names.has(p.expected));
+    if (list.length < before) opts.onWarn?.(`skipped ${before - list.length} prompt(s) whose expected tool is not in this tool list`);
+  }
+  if (list.length === 0) throw new Error(`${path}: no usable prompts`);
+  const usedIds = new Set<string>();
+  const uniqueId = (id: string): string => {
+    // Results are matched by id, so two prompts must never share one.
+    let out = id;
+    for (let n = 2; usedIds.has(out); n++) out = `${id}~${n}`;
+    usedIds.add(out);
+    return out;
+  };
+  const canon = (name: string) => (name === "none" ? NONE_TOOL : name);
   const base = list.map((p, i) => {
-    if (typeof p.text !== "string" || typeof p.expected !== "string") throw new Error(`${path}: prompt ${i} needs "text" and "expected"`);
+    if (typeof p?.text !== "string" || typeof p.expected !== "string") throw new Error(`${path}: prompt ${i} needs "text" and "expected"`);
     if (!names.has(p.expected)) throw new Error(`${path}: prompt ${i} expects unknown tool "${p.expected}"`);
-    const expected = p.expected === "none" ? NONE_TOOL : p.expected;
+    const expected = canon(p.expected);
+    if (p.acceptable !== undefined && (!Array.isArray(p.acceptable) || p.acceptable.some((a: unknown) => typeof a !== "string"))) {
+      throw new Error(`${path}: prompt ${i} has an "acceptable" that is not a list of tool names`);
+    }
+    const unknown = (p.acceptable ?? []).find((a: string) => !names.has(a));
+    if (unknown !== undefined && !opts.skipUnknownTools) throw new Error(`${path}: prompt ${i} accepts unknown tool "${unknown}"`);
+    const acceptable: string[] = (p.acceptable ?? []).filter((a: string) => names.has(a)).map(canon);
     return {
-      id: String(p.id ?? `${expected}#${hashString(p.text).toString(36)}`),
+      id: uniqueId(String(p.id ?? `${expected}#${hashString(p.text).toString(36)}`)),
       text: p.text as string,
       expected,
+      ...(acceptable.length ? { acceptable } : {}),
       kind: (p.kind === "near-miss" ? "near-miss" : "direct") as TestPrompt["kind"],
       split: p.split as Split | undefined,
     };

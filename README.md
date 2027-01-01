@@ -9,7 +9,6 @@
   <a href="https://www.npmjs.com/package/toolright"><img src="https://img.shields.io/npm/v/toolright?style=flat-square&label=npm&color=2563eb" alt="npm version" /></a>
   <a href="https://pypi.org/project/toolright/"><img src="https://img.shields.io/pypi/v/toolright?style=flat-square&label=pypi&color=3b82f6" alt="PyPI version" /></a>
   <a href="https://github.com/ab-rar-6024/toolright/actions"><img src="https://img.shields.io/github/actions/workflow/status/ab-rar-6024/toolright/ci.yml?style=flat-square&label=ci" alt="CI status" /></a>
-  <a href="https://github.com/ab-rar-6024/toolright"><img src="https://img.shields.io/badge/tests-112%20passed-success?style=flat-square" alt="Tests" /></a>
   <a href="https://github.com/ab-rar-6024/toolright/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ab-rar-6024/toolright"><img src="https://img.shields.io/github/stars/ab-rar-6024/toolright?style=flat-square&color=eab308" alt="GitHub stars" /></a>
 
@@ -34,7 +33,7 @@
 
 ---
 
-> **Status: v0.0.3, pre-release.** 112 automated tests pass (unit, real stdio and HTTP MCP transports, security, a fuzz run). **Tier 2 has been run live end-to-end with Ollama (`qwen2.5:3b`), and Tier 3 cloud provider testing has been verified live on Groq (`openai/gpt-oss-120b`).** Disambiguation tuning on synthetic and real servers demonstrates measured accuracy improvements on held-out test splits (see [Live results so far](#live-results-so-far)).
+> **Status: v0.1.0, alpha, not yet published** (npm, PyPI and the Action tag are still at v0.0.3). Run live with local Ollama models from two families (Qwen and Llama) and with Groq; see [live results](#live-results-so-far). Anthropic, OpenAI and Gemini are tested only against fake servers. Independent trials are [still open](docs/TRIAL.md).
 
 ---
 
@@ -42,7 +41,7 @@
 
 ### Prerequisites
 
-- **Node.js** >= 20.0 ([download](https://nodejs.org/))
+- **Node.js** >= 22.12 ([download](https://nodejs.org/))
 - **An MCP server** to audit (or an existing JSON snapshot from `toolright list --json`)
 - *(Optional)* [Ollama](https://ollama.com) for Tier 2 local evaluations or an API key (Groq, Anthropic, OpenAI, Gemini) for Tier 3 cloud runs.
 
@@ -54,7 +53,7 @@ Install globally via **npm** or **pip** (or run zero-install via `npx`):
 # npm
 npm install -g toolright
 
-# or pip (Python launcher for the same CLI)
+# or pip (same CLI plus a Python API; still needs Node.js)
 pip install toolright
 
 # or zero-install
@@ -153,6 +152,24 @@ What real models did. Tested on local models (`qwen2.5:3b`), cloud frontier mode
 | `eval`, `groq:openai/gpt-oss-120b`, 64 prompts x 1 | `fixtures/company-server.ts` (8 tools in 4 confusable pairs) | **96% correct (49/51, 95% CI 87-99%)** via Groq cloud API. Correctly resolved 6 out of 8 tools with 100% accuracy. |
 | `eval` & `tune`, `groq:openai/gpt-oss-120b`, 84 prompts | `@modelcontextprotocol/server-filesystem` (official 14 tools) | Baseline accuracy **60% (12/20)** on held-out test prompts with severe confusion on `read_file` vs `read_text_file`. A rewrite candidate for `read_text_file` improved validation accuracy (76% -> 78%) but was **rejected by the non-regression safety gate** because it caused regressions on `write_file`. |
 
+**v0.1.0 benchmark, two model families** ([reports](benchmarks/v0.1.0-company), synthetic data, 40 prompts x 1 run, 8 of which need no tool):
+
+| Model | Accuracy | Incorrect | Missed | Unnecessary calls |
+|---|---|---|---|---|
+| `ollama:qwen2.5:3b` | 80% (32/40, 95% CI 65-90%) | 4 | 2 | 2/8 |
+| `ollama:llama3.2:3b` | 65% (26/40, 95% CI 50-78%) | 6 | 0 | **8/8** |
+
+The overall gap could be chance (sign test p = 0.21). The clearest result is that `llama3.2:3b` called a tool on every request that needed none. These models were told they may decline, so don't compare this table with the one above.
+
+In a small `stress` run on `qwen2.5:3b` (9 prompts), changing only the tool order changed the pick on 3 of 8 prompts, while repeating the same order changed none. The accuracy changes in that run are too small a sample to rely on.
+
+Reproduce it with free local models (about 8 seconds per call on a laptop CPU):
+
+```bash
+toolright eval --tools fixtures/company-tools.json --prompts fixtures/company-benchmark.json \
+  -m ollama:qwen2.5:3b -m ollama:llama3.2:3b --repeats 1
+```
+
 ### Key Learnings & Guarantees
 - **Non-regression safety gate**: Candidate rewrites that increase accuracy overall are strictly rejected if they cause adjacent tools to regress.
 - **Accurate failure mode detection**: With easy prompts where models achieve 100% baseline accuracy, Toolright detects lack of headroom and skips unnecessary rewrites.
@@ -162,12 +179,12 @@ What real models did. Tested on local models (`qwen2.5:3b`), cloud frontier mode
 
 ## Features
 
-### 1. Interactive HTML Visual Reports
-`toolright eval` and `toolright tune` generate standalone, dark-mode visual reports (`report.html` and `eval.html`):
-- Visual accuracy badges & Wilson confidence intervals
-- Interactive per-tool progress bars
-- Top confusable wrong-pick matrices
-- Side-by-side diff viewers for accepted vs rejected rewrites
+### 1. HTML dashboard
+`eval`, `stress` and `tune` each write a standalone HTML file (light and dark) next to the Markdown and JSON:
+- Accuracy per model and per tool, with 95% confidence intervals
+- Incorrect, missed and unnecessary calls, tokens, latency and cost
+- Head-to-head model comparison
+- Searchable failure examples
 
 ### 2. Mine Prompts from Real Logs (`ingest-logs`)
 Don't rely only on synthetic prompts. Extract actual user prompts from OpenAI and Anthropic JSONL chat transcripts:
@@ -181,6 +198,57 @@ Expose Toolright directly to your AI coding agents (Claude Desktop, Cursor, Clin
 toolright serve
 ```
 Provides the `lint_tools` tool so agents can audit and improve tool descriptions while building MCP servers.
+
+### 4. Negative tests: does it know when *not* to call a tool?
+Add prompts with `"expected": "none"`, or use `--negatives 12` for built-in small talk. Prompts close to your own domain are the harder test.
+```bash
+toolright eval --tools tools.json --prompts prompts.json --negatives 12 -m ollama:qwen2.5:3b
+```
+When a dataset contains such prompts, models are told they may decline. Otherwise they are told to always call a tool, so don't compare scores between the two kinds of run.
+
+### 5. Stress tests
+```bash
+toolright stress --tools tools.json --prompts prompts.json -m ollama:qwen2.5:3b
+```
+| Suite | Question |
+|---|---|
+| `reply` | Does the choice survive negation, cancellation, hedging and self-correction? |
+| `order` | Does it depend on where the tool is listed? Reported next to the model's own run-to-run noise |
+| `distractors` | Does it survive 5 or 15 irrelevant tools? |
+
+Variants come from fixed templates, so the right answer is known and the same dataset always gives the same test. They are a controlled probe, not a sample of how people write.
+
+### 6. Compare models and track cost
+```bash
+toolright eval --tools tools.json --prompts prompts.json -m ollama:qwen2.5:3b -m groq:openai/gpt-oss-120b \
+  --price "groq:openai/gpt-oss-120b=0.15,0.60"
+```
+`--price` is USD per million input and output tokens. Look up the current price: Toolright ships no price list because it would go stale.
+
+### 7. Catch regressions
+```bash
+toolright compare baseline/eval.json current/eval.json --max-drop 0.05
+```
+Only prompts present in both runs count. The report says when a drop could still be chance.
+
+### 8. Python API
+```python
+from toolright import Evaluator
+
+report = Evaluator("tools.json").evaluate(model="ollama:qwen2.5:3b", dataset="prompts.json")
+report.summary()
+```
+It drives this same engine. See the [Python README](python/README.md).
+
+### Prompt files
+```json
+{ "prompts": [
+  { "text": "Find customers named Smith", "expected": "find_customer" },
+  { "text": "Show me customer 5530", "expected": "lookup_customer", "acceptable": ["find_customer"] },
+  { "text": "Thanks, that's all!", "expected": "none" }
+] }
+```
+`acceptable` lists other right answers for genuinely ambiguous requests. Every `eval.json` records the seed and a hash of the dataset and tools, so a result can be reproduced and checked.
 
 ---
 
@@ -199,13 +267,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ab-rar-6024/toolright@v0.0.3
+      - uses: ab-rar-6024/toolright@v0.1.0
         with:
           tools: "fixtures/company-tools.json"
           fail-on: "error"
           comment-on-pr: "true"
           github-token: ${{ secrets.GITHUB_TOKEN }}
 ```
+
+### Compare every pull request with its base branch
+
+`mode: eval` scores the tools file from the pull request and from its base branch with the same model, and fails if accuracy drops too far. An `ollama:` model runs on the GitHub runner itself, so no API key is needed.
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+steps:
+  - uses: actions/checkout@v4
+  - uses: ab-rar-6024/toolright@v0.1.0
+    with:
+      mode: eval
+      tools: tools.json        # commit the output of `toolright list --json`
+      prompts: prompts.json
+      model: ollama:qwen2.5:1.5b
+      max-drop: "0.05"
+      comment-on-pr: "true"
+```
+
+The comment has this shape (example figures, not measured results):
+
+| Metric | Previous | Current |
+|---|---|---|
+| Tool accuracy | 91% | 84% |
+| Incorrect calls | 9 | 16 |
+| Unnecessary calls | 3 | 8 |
+| Average latency | 420 ms | 510 ms |
+
+Pull requests from forks get a read-only token, so for them the report appears in the job summary instead of a comment.
 
 ---
 
@@ -217,9 +316,17 @@ jobs:
 | `toolright lint [server...]` | Tier 1: Check for confusable pairs, superlatives, and schema gaps | Free |
 | `toolright gen [server...]` | Generate direct & near-miss test prompts for human review | Model calls |
 | `toolright eval [server...]` | Measure model selection accuracy across held-out splits | Model calls |
+| `toolright stress [server...]` | Test tricky wording, tool order and irrelevant tools | Model calls |
+| `toolright compare <old> <new>` | Compare two `eval.json` files | Free |
 | `toolright tune [server...]` | Baseline, rewrite weak descriptions, and gate improvements | Model calls |
 | `toolright ingest-logs <file>` | Extract evaluation prompts from real conversation transcripts | Free |
 | `toolright serve` | Run Toolright as an MCP server over stdio | Free |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | The command failed, `lint` found problems, or the run can't be trusted (stopped early, or over 10% of API calls failed) |
+| 2 | The run was sound but missed a limit you set (`--min-accuracy`, `--max-drop`) |
 
 ---
 
@@ -231,9 +338,9 @@ Specify any provider with `--model <provider>:<model-id>`:
 |---|---|---|
 | **Ollama** (Local) | `-m ollama:qwen2.5:3b` | None required (`OLLAMA_HOST` optional) |
 | **Groq** | `-m groq:openai/gpt-oss-120b` | `GROQ_API_KEY` |
-| **Anthropic** | `-m anthropic:claude-3-5-sonnet-latest` | `ANTHROPIC_API_KEY` |
-| **OpenAI** | `-m openai:gpt-4o` | `OPENAI_API_KEY` |
-| **Gemini** | `-m gemini:gemini-1.5-pro` | `GEMINI_API_KEY` |
+| **Anthropic** | `-m anthropic:claude-sonnet-5-6` | `ANTHROPIC_API_KEY` |
+| **OpenAI** | `-m openai:<model>` | `OPENAI_API_KEY` |
+| **Gemini** | `-m gemini:<model>` | `GEMINI_API_KEY` |
 | **Custom OpenAI-compatible** | `-m custom:<model>` | `TOOLRIGHT_BASE_URL` & `TOOLRIGHT_API_KEY` |
 | **Heuristic** (Offline stand-in) | `-m heuristic` | Free / Offline keyword matcher |
 
@@ -253,6 +360,7 @@ See [SECURITY.md](SECURITY.md) for details.
 
 ## Roadmap
 
+- [ ] Three independent developer trials ([how to take part](docs/TRIAL.md))
 - [ ] Run on 5-10 popular MCP servers and publish before/after benchmarks (started: `@modelcontextprotocol/server-filesystem` tested)
 - [x] Verify Tier 2 live with Ollama
 - [x] Verify Tier 3 cloud providers live (verified with Groq)
@@ -261,6 +369,8 @@ See [SECURITY.md](SECURITY.md) for details.
 - [x] Prompts mined from real agent logs (`toolright ingest-logs`)
 - [x] Standalone visual HTML reports (`report.html` and `eval.html`)
 - [x] PyPI and npm automated release workflows on git release (`.github/workflows/release.yml`)
+- [x] Stress tests, model comparison, regression detection and cost reporting
+- [x] Python API
 - [x] Negative control evaluation (measuring whether models trigger tools on non-tool conversational prompts)
 
 ---
@@ -273,7 +383,7 @@ We welcome contributions of all kinds! Start by running the test suite:
 git clone https://github.com/ab-rar-6024/toolright.git
 cd toolright
 npm install
-npm test          # 112 tests pass: unit, integration, security; no keys needed
+npm test          # unit, integration, security; no keys needed
 npm run typecheck
 npm run build
 ```

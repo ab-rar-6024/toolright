@@ -6,6 +6,7 @@ Test data for Toolright. **All of it is synthetic.** None of it is a claim about
 |---|---|
 | `confusing-server.ts`, `confusing-tools.json`, `prompts.json` | A small, badly described server (5 tools) with easy prompts. A 3B local model already scores about 95% on it, so it leaves little headroom for `tune`. Good for smoke tests. |
 | `company-server.ts`, `company-tools.json`, `company-prompts.json` | A harder server (8 tools in 4 confusable pairs) with deliberately terse descriptions. Its **true behavior is documented in comments at the top of `company-server.ts`** and is not visible to a model. Prompts are labeled against that documented behavior. |
+| `company-benchmark.json` | The fixed v0.1.0 benchmark: the first 4 company prompts per tool (32) plus 8 domain-adjacent requests that need no tool. |
 | `evil-server.ts` | A hostile server (endless pagination, thousands of tools, a 5 MB description, terminal escape codes) used by the security tests. |
 | `env-probe-server.ts` | Proves your API keys are not passed to the server process. |
 

@@ -54,7 +54,7 @@ export async function postJson(
   url: string,
   headers: Record<string, string>,
   body: unknown,
-  opts: { retries?: number; timeoutMs?: number } = {},
+  opts: { retries?: number; timeoutMs?: number; onLatency?: (ms: number) => void } = {},
 ): Promise<any> {
   const retries = opts.retries ?? 4;
   const timeoutMs = opts.timeoutMs ?? 120_000;
@@ -62,6 +62,7 @@ export async function postJson(
   let lastErr: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
+      const started = performance.now();
       let res: Response;
       try {
         res = await fetch(url, {
@@ -87,7 +88,9 @@ export async function postJson(
       const text = await res.text();
       if (res.ok) {
         try {
-          return JSON.parse(text);
+          const json = JSON.parse(text);
+          opts.onLatency?.(performance.now() - started);
+          return json;
         } catch {
           throw new FatalRequestError(`${host} returned a non-JSON response (is the base URL correct?): ${text.slice(0, 120).replace(/\s+/g, " ")}`);
         }

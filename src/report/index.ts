@@ -1,31 +1,55 @@
 import { confusions, filterItems, perTool, summarize, type EvalResult } from "../eval/run.js";
 import type { TestPrompt } from "../gen/prompts.js";
+import { modelMetrics, pairedCompare, type Paired, type Price } from "../eval/metrics.js";
+import type { ToolPolicy } from "../providers/types.js";
 import { pct } from "../util.js";
+import { int, mdCell, modelLabel, ms, pval, toolLabel, unnecessary, usd } from "./format.js";
 import type { TuneResult } from "../tune/index.js";
 
 const fmt = (s: ReturnType<typeof summarize>) =>
   s.n === 0 ? "n/a" : `${pct(s.accuracy)} (${s.correct}/${s.n}, CI ${pct(s.ci[0])}-${pct(s.ci[1])})`;
 
-export function evalReport(results: EvalResult[], prompts: TestPrompt[], repeats: number): string {
+export interface ReportExtras {
+  prices?: ReadonlyMap<string, Price>;
+  policy?: ToolPolicy;
+}
+
+export function evalReport(results: EvalResult[], prompts: TestPrompt[], repeats: number, extras: ReportExtras = {}): string {
   const L: string[] = [];
+  const all = results.map((r) => modelMetrics(r, extras.prices));
   L.push("# Toolright eval", "");
   L.push(`${prompts.length} prompts x ${repeats} runs per model. CI is a 95% Wilson interval.`, "");
-  L.push("| Model | Accuracy | API errors |", "|---|---|---|");
-  for (const r of results) {
-    const s = summarize(r.items);
-    L.push(`| ${r.model}${r.model === "heuristic" ? " (not a real model)" : ""} | ${fmt(s)} | ${s.errors} |`);
+  if (extras.policy === "auto") L.push("Some prompts need no tool, so models were told they may decline to call one.", "");
+  L.push("| Model | Accuracy | Incorrect calls | Missed calls | Unnecessary calls | API errors |", "|---|---|---|---|---|---|");
+  for (const m of all) {
+    L.push(`| ${modelLabel(m.model)}${m.complete ? "" : " (incomplete run)"} | ${fmt(m)} | ${m.incorrectCalls} | ${m.missedCalls} | ${unnecessary(m)} | ${m.errors} |`);
+  }
+  L.push("", "## Cost and speed", "", "| Model | Input tokens | Output tokens | Mean latency | p95 latency | Cost |", "|---|---|---|---|---|---|");
+  for (const m of all) {
+    L.push(`| ${modelLabel(m.model)} | ${m.tokens ? int(m.tokens.input) : "n/a"} | ${m.tokens ? int(m.tokens.output) : "n/a"} | ${ms(m.latencyMs?.mean)} | ${ms(m.latencyMs?.p95)} | ${usd(m.costUsd)} |`);
+  }
+  L.push("", "Tokens are as reported by the provider for scored calls. Retries, the test call and prompt generation are not included. Cost uses your --price values.");
+  const duels = headToHead(results);
+  if (duels.length) {
+    L.push("", "## Head to head", "", "| Model A | Model B | A better on | B better on | Sign test p |", "|---|---|---|---|---|");
+    for (const d of duels) L.push(`| ${d.a} | ${d.b} | ${d.paired.worse.length} prompts | ${d.paired.better.length} prompts | ${pval(d.paired.p)} |`);
   }
   for (const r of results) {
     L.push("", `## ${r.model}`, "", "| Tool | Accuracy |", "|---|---|");
     const rows = Object.entries(perTool(r.items)).sort((a, b) => a[1].accuracy - b[1].accuracy);
-    for (const [tool, s] of rows) L.push(`| ${tool} | ${fmt(s)} |`);
+    for (const [tool, s] of rows) L.push(`| ${mdCell(toolLabel(tool))} | ${fmt(s)} |`);
     const conf = confusions(r.items).slice(0, 8);
     if (conf.length) {
       L.push("", "Most common wrong picks:", "");
-      for (const c of conf) L.push(`- expected \`${c.expected}\`, picked \`${c.picked ?? "(none)"}\`: ${c.count}x`);
+      for (const c of conf) L.push(`- expected \`${toolLabel(c.expected)}\`, picked \`${toolLabel(c.picked)}\`: ${c.count}x`);
     }
   }
   return L.join("\n") + "\n";
+}
+
+/** Every pair of models on the prompts both answered. `better` means B beat A. */
+export function headToHead(results: EvalResult[]): Array<{ a: string; b: string; paired: Paired }> {
+  return results.flatMap((a, i) => results.slice(i + 1).map((b) => ({ a: a.model, b: b.model, paired: pairedCompare(a.items, b.items) })));
 }
 
 export function tuneReport(r: TuneResult): string {
@@ -76,6 +100,8 @@ export function descriptionDiff(r: TuneResult): string {
 }
 
 export { generateHtmlReport } from "./html.js";
+export { compareReport } from "./compare.js";
+export { stressReport } from "./stress.js";
 
 export function tuneJson(r: TuneResult) {
   const testIds = new Set(r.final[0]?.items.map((i) => i.promptId) ?? []);

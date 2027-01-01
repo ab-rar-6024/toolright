@@ -1,8 +1,9 @@
-import { readFile } from "node:fs/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { readJson } from "../io.js";
 import { sanitize } from "../util.js";
+import { VERSION } from "../version.js";
 
 export interface ToolInfo {
   name: string;
@@ -79,13 +80,20 @@ async function connectAndList(client: Client, transport: Parameters<Client["conn
  */
 export async function listTools(command: string, args: string[], opts: LoadOptions = {}): Promise<ToolInfo[]> {
   const transport = new StdioClientTransport({ command, args, stderr: "ignore" });
-  return connectAndList(new Client({ name: "toolright", version: "0.0.1" }), transport, opts);
+  try {
+    return await connectAndList(new Client({ name: "toolright", version: VERSION }), transport, opts);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    if (!/connection closed|ENOENT/i.test(message)) throw e;
+    const shown = [command, ...args].join(" ");
+    throw new Error(`The MCP server did not start, or exited before answering: ${shown}\nRun that command yourself to see its error. Servers don't inherit your API keys, so one that needs a key at startup will exit.`);
+  }
 }
 
 /** Connect to a remote MCP server over streamable HTTP and return its tools. */
 export async function listToolsHttp(url: string, headers: Record<string, string> = {}, opts: LoadOptions = {}): Promise<ToolInfo[]> {
   const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } });
-  return connectAndList(new Client({ name: "toolright", version: "0.0.1" }), transport, opts);
+  return connectAndList(new Client({ name: "toolright", version: VERSION }), transport, opts);
 }
 
 export interface ToolSource {
@@ -104,8 +112,7 @@ export interface ToolSource {
 export async function loadTools(src: ToolSource): Promise<ToolInfo[]> {
   const opts: LoadOptions = { timeoutMs: src.timeoutMs, maxTools: src.maxTools };
   if (src.toolsFile) {
-    const text = (await readFile(src.toolsFile, "utf8")).replace(/^\uFEFF/, "");
-    const raw = JSON.parse(text);
+    const raw = (await readJson(src.toolsFile)) as any;
     const arr = Array.isArray(raw) ? raw : raw?.tools;
     if (!Array.isArray(arr)) throw new Error(`${src.toolsFile}: expected an array of tools`);
     if (arr.length > (opts.maxTools ?? LIMITS.maxTools)) throw new Error(`${src.toolsFile}: too many tools (more than ${opts.maxTools ?? LIMITS.maxTools})`);

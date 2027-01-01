@@ -1,75 +1,94 @@
-name: Toolright lint
-description: Fail the build when MCP tool descriptions are missing, vague, or confusable. No API key needed.
+name: Toolright
+description: Check MCP tool descriptions on every pull request, and measure whether a model still picks the right tools.
 inputs:
+  mode:
+    description: '"lint" (no model) or "eval" (also score the pull request against its base branch)'
+    default: lint
   tools:
     description: Path to a tools snapshot JSON made with `toolright list --json`
     required: false
   server:
-    description: Server command to execute (e.g. "node server.js") if not using a snapshot file
+    description: Server command to run instead of a snapshot (e.g. "node server.js"). Split on spaces. Lint mode only.
     required: false
   fail-on:
-    description: error | warn | info | none
+    description: "Lint level that fails the build: error | warn | info | none"
     default: error
+  prompts:
+    description: Prompts file for eval mode
+    required: false
+  model:
+    description: "Model for eval mode, e.g. ollama:qwen2.5:1.5b. An ollama model is installed on the runner, so no API key is needed."
+    default: ollama:qwen2.5:1.5b
+  repeats:
+    description: Runs per prompt in eval mode
+    default: "1"
+  max-drop:
+    description: Largest accuracy drop (0-1) eval mode allows before failing
+    default: "0.05"
+  baseline-tools:
+    description: Snapshot to compare against. Defaults to the same tools file on the pull request's base branch.
+    required: false
   comment-on-pr:
-    description: Set to "true" to automatically post or update a lint report comment on the pull request
+    description: Set to "true" to post or update a report comment on the pull request (needs pull-requests write permission)
     default: "false"
   github-token:
-    description: GitHub token for posting PR comments (e.g. ${{ secrets.GITHUB_TOKEN }})
+    description: GitHub token for posting PR comments
     required: false
+  version:
+    description: Toolright npm version to run
+    default: "0.1.0"
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@v4
       with:
         node-version: 22
-    - shell: bash
-      id: run-lint
+    - name: Install Ollama
+      if: inputs.mode == 'eval' && startsWith(inputs.model, 'ollama:')
+      shell: bash
+      env:
+        MODEL: ${{ inputs.model }}
       run: |
-        ARGS=""
-        if [ -n "${{ inputs.tools }}" ]; then
-          ARGS="--tools ${{ inputs.tools }}"
-        fi
-        if [ -n "${{ inputs.server }}" ]; then
-          ARGS="$ARGS -- ${{ inputs.server }}"
-        fi
-
-        # Generate markdown report
-        npx --yes toolright@0.0.3 lint $ARGS --markdown > toolright-lint-report.md 2>&1 || true
-
-        # Run with fail-on to set exit status
-        npx --yes toolright@0.0.3 lint $ARGS --fail-on "${{ inputs.fail-on }}"
+        command -v ollama >/dev/null || curl -fsSL https://ollama.com/install.sh | sh
+        ollama list >/dev/null 2>&1 || (nohup ollama serve >"$RUNNER_TEMP/ollama.log" 2>&1 &)
+        for _ in $(seq 30); do ollama list >/dev/null 2>&1 && break; sleep 1; done
+        ollama pull "${MODEL#ollama:}"
+    # Inputs travel as environment variables. Pasting them into the script would let a crafted value run commands.
+    - name: Run Toolright
+      shell: bash
+      env:
+        TR_MODE: ${{ inputs.mode }}
+        TR_TOOLS: ${{ inputs.tools }}
+        TR_SERVER: ${{ inputs.server }}
+        TR_FAIL_ON: ${{ inputs.fail-on }}
+        TR_PROMPTS: ${{ inputs.prompts }}
+        TR_MODEL: ${{ inputs.model }}
+        TR_REPEATS: ${{ inputs.repeats }}
+        TR_MAX_DROP: ${{ inputs.max-drop }}
+        TR_BASELINE: ${{ inputs.baseline-tools }}
+        TR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        TR_VERSION: ${{ inputs.version }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action.sh"
     - name: Comment on PR
       if: always() && inputs.comment-on-pr == 'true' && github.event_name == 'pull_request'
       uses: actions/github-script@v7
+      env:
+        TR_MODE: ${{ inputs.mode }}
       with:
         github-token: ${{ inputs.github-token || github.token }}
         script: |
           const fs = require('fs');
-          if (!fs.existsSync('toolright-lint-report.md')) return;
-          const body = fs.readFileSync('toolright-lint-report.md', 'utf8');
-          const header = '<!-- toolright-lint-comment -->';
-          const fullBody = `${header}\n${body}`;
-
-          const { data: comments } = await github.rest.issues.listComments({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            issue_number: context.issue.number,
-          });
-
-          const existing = comments.find(c => c.body.includes(header));
-          if (existing) {
-            await github.rest.issues.updateComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              comment_id: existing.id,
-              body: fullBody,
-            });
-          } else {
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: fullBody,
-            });
+          const file = `${process.env.RUNNER_TEMP}/toolright/report.md`;
+          if (!fs.existsSync(file)) return;
+          const header = `<!-- toolright-${process.env.TR_MODE}-comment -->`;
+          const body = `${header}\n${fs.readFileSync(file, 'utf8')}`.slice(0, 65000);
+          const where = { owner: context.repo.owner, repo: context.repo.repo };
+          try {
+            const comments = await github.paginate(github.rest.issues.listComments, { ...where, issue_number: context.issue.number, per_page: 100 });
+            const existing = comments.find(c => c.body?.startsWith(header));
+            if (existing) await github.rest.issues.updateComment({ ...where, comment_id: existing.id, body });
+            else await github.rest.issues.createComment({ ...where, issue_number: context.issue.number, body });
+          } catch (e) {
+            // Pull requests from forks get a read-only token. The report is still in the job summary.
+            core.warning(`Could not comment on the pull request: ${e.message}`);
           }
-

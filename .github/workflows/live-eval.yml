@@ -1,0 +1,28 @@
+name: live eval
+
+# Real local models on a free runner. Manual: it takes a while, and model scores should not block merges here.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  eval:
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ["ollama:qwen2.5:1.5b", "ollama:llama3.2:1b"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: echo "TOOLRIGHT_CLI=$GITHUB_WORKSPACE/dist/cli.js" >> "$GITHUB_ENV"
+      - uses: ./
+        with:
+          mode: eval
+          tools: fixtures/company-tools.json
+          prompts: fixtures/company-benchmark.json
+          model: ${{ matrix.model }}

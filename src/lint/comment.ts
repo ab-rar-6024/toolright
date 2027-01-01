@@ -1,5 +1,6 @@
 import type { Finding } from "./structure.js";
 import type { LintResult } from "./index.js";
+import { mdCell } from "../report/format.js";
 
 export function formatLintMarkdown(result: LintResult): string {
   const lines: string[] = [];
@@ -23,7 +24,7 @@ export function formatLintMarkdown(result: LintResult): string {
     lines.push("|---|---|");
     for (const f of pairFs) {
       const badge = f.severity === "error" ? "🛑 Error" : f.severity === "warn" ? "⚠️ Warning" : "ℹ️ Note";
-      lines.push(`| ${badge} | ${f.message} |`);
+      lines.push(`| ${badge} | ${mdCell(f.message)} |`);
     }
     lines.push("");
   }
@@ -43,7 +44,7 @@ export function formatLintMarkdown(result: LintResult): string {
     for (const [tool, fs] of byTool) {
       for (const f of fs) {
         const badge = f.severity === "error" ? "🛑 Error" : f.severity === "warn" ? "⚠️ Warning" : "ℹ️ Note";
-        lines.push(`| \`${tool}\` | ${badge} | \`${f.rule}\` | ${f.message} |`);
+        lines.push(`| ${mdCell(tool)} | ${badge} | \`${f.rule}\` | ${mdCell(f.message)} |`);
       }
     }
     lines.push("");

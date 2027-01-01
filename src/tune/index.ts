@@ -2,6 +2,7 @@ import { leaksPrompt, type TestPrompt } from "../gen/prompts.js";
 import type { ToolInfo } from "../mcp/connect.js";
 import {
   BudgetExceeded,
+  defaultPolicy,
   evaluate,
   filterItems,
   perTool,
@@ -124,11 +125,14 @@ export async function tune(o: TuneOptions): Promise<TuneResult> {
   const promptById = new Map(o.prompts.map((p) => [p.id, p]));
   const allPromptTexts = o.prompts;
 
+  // Candidates are scored on subsets of the prompts, so fix the policy from the full set up front.
+  const evalOpts: EvalOptions = { ...o.evalOpts, policy: o.evalOpts.policy ?? defaultPolicy(o.prompts) };
+
   const evalAll = async (tools: ToolInfo[], prompts: TestPrompt[], label: string): Promise<EvalResult[]> => {
     const out: EvalResult[] = [];
     for (const p of o.providers) {
       log(`${label}: ${p.id} (${prompts.length} prompts x ${o.evalOpts.repeats})`);
-      out.push(await evaluate(p, tools, prompts, o.evalOpts));
+      out.push(await evaluate(p, tools, prompts, evalOpts));
     }
     return out;
   };

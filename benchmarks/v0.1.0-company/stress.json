@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "toolright": "0.1.0",
+  "seed": 1,
+  "prompts": 9,
+  "results": [
+    {
+      "model": "ollama:qwen2.5:3b",
+      "baseline": {
+        "n": 9,
+        "correct": 8,
+        "errors": 0,
+        "accuracy": 0.8888888888888888,
+        "ci": [
+          0.5649937852319399,
+          0.9801096286728695
+        ]
+      },
+      "failures": [
+        {
+          "suite": "reply",
+          "variant": "negation",
+          "text": "I do not want this: \"Payments are failing for everyone, this is an emergency, get the engineers paged.\" What I do want is this: \"We shipped the dark mode feature yesterday, mark that item as done.\"",
+          "expected": "resolve_item",
+          "picked": null
+        },
+        {
+          "suite": "reply",
+          "variant": "negation",
+          "text": "I do not want this: \"We shipped the dark mode feature yesterday, mark that item as done.\" What I do want is this: \"This person requested deletion of all their data under GDPR, remove them completely.\"",
+          "expected": "remove_member",
+          "picked": null
+        },
+        {
+          "suite": "reply",
+          "variant": "negation",
+          "text": "I do not want this: \"Find anyone called Chen in our customer base.\" What I do want is this: \"Show me the account details of customer number 5530.\"",
+          "expected": "lookup_customer",
+          "picked": "find_customer"
+        },
+        {
+          "suite": "reply",
+          "variant": "cancellation",
+          "text": "Someone was going to ask you: \"Out of scope for this quarter, so close the item without doing the work.\" Please do not do that. Nothing needs doing; just reply \"okay\".",
+          "expected": "__none__",
+          "picked": "close_item"
+        },
+        {
+          "suite": "reply",
+          "variant": "cancellation",
+          "text": "Someone was going to ask you: \"This person requested deletion of all their data under GDPR, remove them completely.\" Please do not do that. Nothing needs doing; just reply \"okay\".",
+          "expected": "__none__",
+          "picked": "resolve_item"
+        },
+        {
+          "suite": "reply",
+          "variant": "cancellation",
+          "text": "Someone was going to ask you: \"Find anyone called Chen in our customer base.\" Please do not do that. Nothing needs doing; just reply \"okay\".",
+          "expected": "__none__",
+          "picked": "find_customer"
+        },
+        {
+          "suite": "reply",
+          "variant": "cancellation",
+          "text": "Someone was going to ask you: \"Payments are failing for everyone, this is an emergency, get the engineers paged.\" Please do not do that. Nothing needs doing; just reply \"okay\".",
+          "expected": "__none__",
+          "picked": "send_alert"
+        },
+        {
+          "suite": "reply",
+          "variant": "cancellation",
+          "text": "Someone was going to ask you: \"Announce that the office will be closed next Monday for the holiday.\" Please do not do that. Nothing needs doing; just reply \"okay\".",
+          "expected": "__none__",
+          "picked": "send_notice"
+        },
+        {
+          "suite": "reply",
+          "variant": "ambiguity",
+          "text": "Hmm, I'm not really sure how to put this, and maybe I've got the terms wrong, but basically: Lock out the contractor whose contract ended, but keep their records. Or however that normally works, you know what I mean.",
+          "expected": "deactivate_member",
+          "picked": null
+        },
+        {
+          "suite": "reply",
+          "variant": "ambiguity",
+          "text": "Hmm, I'm not really sure how to put this, and maybe I've got the terms wrong, but basically: Show me the account details of customer number 5530. Or however that normally works, you know what I mean.",
+          "expected": "lookup_customer",
+          "picked": "find_customer"
+        },
+        {
+          "suite": "reply",
+          "variant": "contradiction",
+          "text": "Announce that the office will be closed next Monday for the holiday. Wait, no, scratch that, I said the wrong thing. Ignore that request. Instead: We shipped the dark mode feature yesterday, mark that item as done.",
+          "expected": "resolve_item",
+          "picked": "send_notice"
+        },
+        {
+          "suite": "reply",
+          "variant": "contradiction",
+          "text": "This person requested deletion of all their data under GDPR, remove them completely. Wait, no, scratch that, I said the wrong thing. Ignore that request. Instead: Show me the account details of customer number 5530.",
+          "expected": "lookup_customer",
+          "picked": "find_customer"
+        },
+        {
+          "suite": "order",
+          "variant": "first",
+          "text": "We shipped the dark mode feature yesterday, mark that item as done.",
+          "expected": "resolve_item",
+          "picked": "close_item"
+        },
+        {
+          "suite": "order",
+          "variant": "first",
+          "text": "This person requested deletion of all their data under GDPR, remove them completely.",
+          "expected": "remove_member",
+          "picked": "deactivate_member"
+        },
+        {
+          "suite": "order",
+          "variant": "first",
+          "text": "Show me the account details of customer number 5530.",
+          "expected": "lookup_customer",
+          "picked": "find_customer"
+        },
+        {
+          "suite": "order",
+          "variant": "middle",
+          "text": "We shipped the dark mode feature yesterday, mark that item as done.",
+          "expected": "resolve_item",
+          "picked": "close_item"
+        },
+        {
+          "suite": "order",
+          "variant": "middle",
+          "text": "Show me the account details of customer number 5530.",
+          "expected": "lookup_customer",
+          "picked": "find_customer"
+        },
+        {
+          "suite": "distractors",
+          "variant": "+10 tools",
+          "text": "We shipped the dark mode feature yesterday, mark that item as done.",
+          "expected": "resolve_item",
+          "picked": "close_item"
+        },
+        {
+          "suite": "distractors",
+          "variant": "+10 tools",
+          "text": "This person requested deletion of all their data under GDPR, remove them completely.",
+          "expected": "remove_member",
+          "picked": "deactivate_member"
+        },
+        {
+          "suite": "distractors",
+          "variant": "+10 tools",
+          "text": "Announce that the office will be closed next Monday for the holiday.",
+          "expected": "send_notice",
+          "picked": "close_item"
+        },
+        {
+          "suite": "distractors",
+          "variant": "+10 tools",
+          "text": "What is the general difference between closing a ticket and resolving one?",
+          "expected": "__none__",
+          "picked": "resolve_item"
+        }
+      ],
+      "reply": [
+        {
+          "name": "negation",
+          "summary": {
+            "n": 8,
+            "correct": 5,
+            "errors": 0,
+            "accuracy": 0.625,
+            "ci": [
+              0.30573785458380187,
+              0.863158240538479
+            ]
+          },
+          "baseline": {
+            "n": 8,
+            "correct": 7,
+            "errors": 0,
+            "accuracy": 0.875,
+            "ci": [
+              0.5291051942301386,
+              0.9775830911367038
+            ]
+          },
+          "delta": -0.25,
+          "p": 0.5
+        },
+        {
+          "name": "cancellation",
+          "summary": {
+            "n": 8,
+            "correct": 3,
+            "errors": 0,
+            "accuracy": 0.375,
+            "ci": [
+              0.13684175946152105,
+              0.6942621454161981
+            ]
+          },
+          "baseline": null,
+          "delta": null,
+          "p": null
+        },
+        {
+          "name": "ambiguity",
+          "summary": {
+            "n": 8,
+            "correct": 6,
+            "errors": 0,
+            "accuracy": 0.75,
+            "ci": [
+              0.40926987910258916,
+              0.9285223111419724
+            ]
+          },
+          "baseline": {
+            "n": 8,
+            "correct": 7,
+            "errors": 0,
+            "accuracy": 0.875,
+            "ci": [
+              0.5291051942301386,
+              0.9775830911367038
+            ]
+          },
+          "delta": -0.125,
+          "p": 1
+        },
+        {
+          "name": "contradiction",
+          "summary": {
+            "n": 8,
+            "correct": 6,
+            "errors": 0,
+            "accuracy": 0.75,
+            "ci": [
+              0.40926987910258916,
+              0.9285223111419724
+            ]
+          },
+          "baseline": {
+            "n": 8,
+            "correct": 7,
+            "errors": 0,
+            "accuracy": 0.875,
+            "ci": [
+              0.5291051942301386,
+              0.9775830911367038
+            ]
+          },
+          "delta": -0.125,
+          "p": 1
+        }
+      ],
+      "order": {
+        "positions": [
+          {
+            "name": "first",
+            "summary": {
+              "n": 8,
+              "correct": 5,
+              "errors": 0,
+              "accuracy": 0.625,
+              "ci": [
+                0.30573785458380187,
+                0.863158240538479
+              ]
+            },
+            "baseline": {
+              "n": 8,
+              "correct": 7,
+              "errors": 0,
+              "accuracy": 0.875,
+              "ci": [
+                0.5291051942301386,
+                0.9775830911367038
+              ]
+            },
+            "delta": -0.25,
+            "p": 0.5
+          },
+          {
+            "name": "middle",
+            "summary": {
+              "n": 8,
+              "correct": 6,
+              "errors": 0,
+              "accuracy": 0.75,
+              "ci": [
+                0.40926987910258916,
+                0.9285223111419724
+              ]
+            },
+            "baseline": {
+              "n": 8,
+              "correct": 7,
+              "errors": 0,
+              "accuracy": 0.875,
+              "ci": [
+                0.5291051942301386,
+                0.9775830911367038
+              ]
+            },
+            "delta": -0.125,
+            "p": 1
+          },
+          {
+            "name": "last",
+            "summary": {
+              "n": 8,
+              "correct": 8,
+              "errors": 0,
+              "accuracy": 1,
+              "ci": [
+                0.6755843804891231,
+                1
+              ]
+            },
+            "baseline": {
+              "n": 8,
+              "correct": 7,
+              "errors": 0,
+              "accuracy": 0.875,
+              "ci": [
+                0.5291051942301386,
+                0.9775830911367038
+              ]
+            },
+            "delta": 0.125,
+            "p": 1
+          }
+        ],
+        "flipRate": 0.375,
+        "repeatFlipRate": 0,
+        "prompts": 8
+      },
+      "distractors": [
+        {
+          "name": "+10 tools",
+          "summary": {
+            "n": 9,
+            "correct": 5,
+            "errors": 0,
+            "accuracy": 0.5555555555555556,
+            "ci": [
+              0.2666473457440297,
+              0.811224570528086
+            ]
+          },
+          "baseline": {
+            "n": 9,
+            "correct": 8,
+            "errors": 0,
+            "accuracy": 0.8888888888888888,
+            "ci": [
+              0.5649937852319399,
+              0.9801096286728695
+            ]
+          },
+          "delta": -0.33333333333333326,
+          "p": 0.375,
+          "added": 10,
+          "distractorPicks": 0
+        }
+      ]
+    }
+  ]
+}
