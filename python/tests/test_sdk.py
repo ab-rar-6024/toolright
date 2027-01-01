@@ -76,6 +76,14 @@ class SdkTests(unittest.TestCase):
             self.evaluator.evaluate("heuristic", PROMPTS, repeats=1, max_calls=4)
         self.assertEqual(ctx.exception.report.models[0].n, 3)
 
+    def test_partial_reports_cannot_pass_a_comparison(self):
+        with self.assertRaises(IncompleteRunError) as ctx:
+            self.evaluator.evaluate("heuristic", PROMPTS, repeats=1, negatives=2, max_calls=4)
+        partial = ctx.exception.report
+        with self.assertRaisesRegex(EvaluationError, "incomplete"):
+            partial.compare(self.report)
+        self.assertTrue(partial.compare(self.report, allow_incomplete=True).warnings)
+
     def test_errors_carry_the_engine_message(self):
         with self.assertRaisesRegex(EvaluationError, "unknown tool"):
             self.evaluator.evaluate("heuristic", [{"text": "x", "expected": "nope"}])

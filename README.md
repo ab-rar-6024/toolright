@@ -33,7 +33,7 @@
 
 ---
 
-> **Status: v0.1.0, alpha.** Run live with local Ollama models from two families (Qwen and Llama) and with Groq; see [live results](#live-results-so-far). Anthropic, OpenAI and Gemini are tested only against fake servers. Independent trials are [still open](docs/TRIAL.md).
+> **Status: v0.1.1, alpha.** Run live with local Ollama models from two families (Qwen and Llama) and with Groq; see [live results](#live-results-so-far). Anthropic, OpenAI and Gemini are tested only against fake servers. Independent trials are [still open](docs/TRIAL.md).
 
 ---
 
@@ -229,7 +229,7 @@ toolright eval --tools tools.json --prompts prompts.json -m ollama:qwen2.5:3b -m
 ```bash
 toolright compare baseline/eval.json current/eval.json --max-drop 0.05
 ```
-Only prompts present in both runs count. The report says when a drop could still be chance.
+Only prompts present in both runs count. The report says when a drop could still be chance. There is no verdict (exit 1) if a run is unfinished or the two used a different seed or repeats; `--allow-incomplete` and `--allow-mismatch` override that.
 
 ### 8. Python API
 ```python
@@ -267,7 +267,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ab-rar-6024/toolright@v0.1.0
+      - uses: ab-rar-6024/toolright@v0.1.1
         with:
           tools: "fixtures/company-tools.json"
           fail-on: "error"
@@ -285,7 +285,7 @@ permissions:
   pull-requests: write
 steps:
   - uses: actions/checkout@v4
-  - uses: ab-rar-6024/toolright@v0.1.0
+  - uses: ab-rar-6024/toolright@v0.1.1
     with:
       mode: eval
       tools: tools.json        # commit the output of `toolright list --json`
@@ -325,7 +325,7 @@ Pull requests from forks get a read-only token, so for them the report appears i
 | Exit code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | The command failed, `lint` found problems, or the run can't be trusted (stopped early, or over 10% of API calls failed) |
+| 1 | The command failed, `lint` found problems, or the run can't be trusted (stopped early, or over 10% of API calls failed), including either side of a `compare` |
 | 2 | The run was sound but missed a limit you set (`--min-accuracy`, `--max-drop`) |
 
 ---

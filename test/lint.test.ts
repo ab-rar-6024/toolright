@@ -61,6 +61,25 @@ describe("confusable pairs (lexical)", () => {
     expect(r.findings.find((f) => f.rule === "confusable-pair")?.severity).toBe("info");
   });
 
+  it("does not warn about opposite actions, or nag tools that have no rival", async () => {
+    const r = await lint([
+      t("record_entry", "Clock in an employee at the start of a shift."),
+      t("record_exit", "Clock out an employee at the end of a shift."),
+      t("leave_balance", "Return how many vacation days somebody has left."),
+    ]);
+    expect(r.pairs).toHaveLength(1);
+    expect(r.findings.filter((f) => f.severity !== "info")).toEqual([]);
+    expect(r.findings.find((f) => f.rule === "confusable-pair")!.message).toMatch(/opposite actions/);
+  });
+
+  it("still warns when the opposite words don't separate the tools", async () => {
+    const r = await lint([
+      t("manage_user", "Create or delete a user account in the directory."),
+      t("edit_user", "Create or delete a user account in the directory now."),
+    ]);
+    expect(r.findings.some((f) => f.rule === "confusable-pair" && f.severity === "warn")).toBe(true);
+  });
+
   it("ignores words shared by most tools on larger servers", async () => {
     const tools = Array.from({ length: 10 }, (_, i) => t(`tool_${["alpha", "beta", "gamma", "delta", "eps", "zeta", "eta", "theta", "iota", "kappa"][i]}`, "Operates on a repository with care."));
     const r = await lint(tools);

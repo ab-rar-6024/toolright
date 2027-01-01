@@ -28,6 +28,9 @@ export class ProviderUnavailable extends Error {
   }
 }
 
+/** Above this share of failed API calls, the remaining answers may not represent the prompt set. */
+export const MAX_ERROR_RATE = 0.1;
+
 /** Consecutive failed calls before we give up on a provider. */
 export const MAX_CONSECUTIVE_ERRORS = 8;
 

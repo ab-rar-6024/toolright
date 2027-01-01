@@ -10,8 +10,12 @@ function verdict(m: ModelComparison, maxDrop: number): string {
 }
 
 export function compareReport(c: Comparison): string {
-  const L: string[] = [`## Toolright: ${c.regressed ? "tool selection regressed" : "no regression"}`, ""];
+  const L: string[] = [`## Toolright: ${c.problems.length ? "no verdict" : c.regressed ? "tool selection regressed" : "no regression"}`, ""];
   L.push(`Compared on ${c.prompts} shared prompts.`);
+  if (c.problems.length) {
+    L.push("", "**These runs can't be compared fairly, so this is neither a pass nor a regression:**", "");
+    for (const p of c.problems) L.push(`- ${mdCell(p)}`);
+  }
   for (const w of c.warnings) L.push("", `> **Note:** ${mdCell(w)}`);
   for (const m of c.models) {
     const [a, b] = [m.before, m.after];
@@ -22,7 +26,7 @@ export function compareReport(c: Comparison): string {
     L.push(`| Unnecessary calls | ${unnecessary(a)} | ${unnecessary(b)} |`);
     L.push(`| Average latency | ${ms(a.latencyMs?.mean)} | ${ms(b.latencyMs?.mean)} |`);
     L.push(`| Tokens per call | ${perCall(a.tokens)} | ${perCall(b.tokens)} |`);
-    L.push("", verdict(m, c.maxDrop));
+    L.push("", c.problems.length ? "No verdict: see the problems above." : verdict(m, c.maxDrop));
     if (m.tools.length) {
       L.push("", "| Tool | Previous | Current |", "|---|---|---|");
       for (const t of m.tools.slice(0, 15)) L.push(`| ${mdCell(toolLabel(t.tool))} | ${pct(t.before)} | ${pct(t.after)} |`);

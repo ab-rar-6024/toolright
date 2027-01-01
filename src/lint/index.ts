@@ -33,7 +33,13 @@ export async function lint(tools: ToolInfo[], opts: LintOptions = {}): Promise<L
   const threshold = opts.threshold ?? DEFAULT_THRESHOLD[method];
   const sim = method === "embeddings" ? await embeddingSimilarity(tools) : lexicalSimilarity(tools);
   const pairs = confusablePairs(tools, sim, threshold);
-  const findings = [...lintStructure(tools), ...pairFindings(pairs)].sort(
+  // Usage guidance matters when there is something to confuse a tool with. Elsewhere it is only a suggestion.
+  const contested = new Set(pairs.filter((p) => !p.disambiguated && !p.opposites).flatMap((p) => [p.a, p.b]));
+  const structure = lintStructure(tools).map((f): Finding =>
+    f.rule === "no-usage-guidance" && !contested.has(f.tools[0]!)
+      ? { ...f, severity: "info", message: 'No "use when / not for" guidance. Optional here: no easily confused tool was found.' }
+      : f);
+  const findings = [...structure, ...pairFindings(pairs)].sort(
     (a, b) => ORDER[a.severity] - ORDER[b.severity],
   );
   return { tools: tools.length, method, threshold, findings, pairs };

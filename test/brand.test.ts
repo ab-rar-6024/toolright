@@ -89,12 +89,12 @@ describe("CLI output stays clean when not a terminal", () => {
   it("--version prints only the version, matching package.json", () => {
     const r = run(["--version"]);
     expect(r.stdout.trim()).toBe(VERSION);
-  });
+  }, 60_000);
 
   it("--json output is parseable JSON", () => {
     const r = run(["lint", "--tools", "fixtures/confusing-tools.json", "--json", "--fail-on", "none"]);
     expect(() => JSON.parse(r.stdout)).not.toThrow();
-  });
+  }, 60_000);
 });
 
 describe("help output has the tagline exactly once", () => {

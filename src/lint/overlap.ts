@@ -8,6 +8,8 @@ export interface Pair {
   score: number;
   /** true if either description names the other tool or says "instead"/"not for" */
   disambiguated: boolean;
+  /** words that mark the two tools as opposite actions, e.g. ["start", "end"] */
+  opposites?: [string, string];
 }
 
 export type SimilarityMethod = "lexical" | "embeddings";
@@ -112,6 +114,28 @@ function mentions(desc: string | undefined, other: ToolInfo): boolean {
   return d.includes(other.name.toLowerCase());
 }
 
+const OPPOSITES: ReadonlyArray<readonly [string, string]> = [
+  ["create", "delete"], ["add", "remove"], ["add", "delete"], ["create", "remove"], ["start", "stop"], ["start", "end"], ["begin", "end"],
+  ["enable", "disable"], ["activate", "deactivate"], ["open", "close"], ["lock", "unlock"], ["entry", "exit"], ["enter", "exit"],
+  ["clock in", "clock out"], ["check in", "check out"], ["log in", "log out"], ["sign in", "sign out"], ["login", "logout"],
+  ["deposit", "withdraw"], ["credit", "debit"], ["upload", "download"], ["import", "export"], ["push", "pull"], ["send", "receive"],
+  ["encrypt", "decrypt"], ["compress", "decompress"], ["install", "uninstall"], ["subscribe", "unsubscribe"], ["follow", "unfollow"],
+  ["archive", "unarchive"], ["archive", "restore"], ["mute", "unmute"], ["pause", "resume"], ["approve", "reject"], ["accept", "decline"],
+  ["increase", "decrease"], ["attach", "detach"], ["connect", "disconnect"], ["show", "hide"], ["read", "write"], ["buy", "sell"],
+];
+
+/** Opposite words that each appear in only one of the tools. A word both tools use distinguishes nothing. */
+function oppositeWords(a: ToolInfo, b: ToolInfo): [string, string] | undefined {
+  const text = (t: ToolInfo) => ` ${`${t.name} ${t.description}`.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  const [x, y] = [text(a), text(b)];
+  const has = (t: string, w: string) => new RegExp(` ${w}(s|es|d|ed)? `).test(t.replace(/ (clock|check|log|sign)(s|ed|ged)? (in|out) /g, " $1 $3 "));
+  for (const [p, q] of OPPOSITES) {
+    if (has(x, p) && !has(y, p) && has(y, q) && !has(x, q)) return [p, q];
+    if (has(x, q) && !has(y, q) && has(y, p) && !has(x, p)) return [q, p];
+  }
+  return undefined;
+}
+
 const DISAMBIG_RE = /\b(instead|not for|do not use|don't use|rather than|unlike|as opposed to)\b/i;
 
 export function confusablePairs(tools: ToolInfo[], sim: number[][], threshold: number): Pair[] {
@@ -126,7 +150,8 @@ export function confusablePairs(tools: ToolInfo[], sim: number[][], threshold: n
         mentions(a.description, b) ||
         mentions(b.description, a) ||
         (DISAMBIG_RE.test(a.description) && DISAMBIG_RE.test(b.description));
-      pairs.push({ a: a.name, b: b.name, score, disambiguated });
+      const opposites = oppositeWords(a, b);
+      pairs.push({ a: a.name, b: b.name, score, disambiguated, ...(opposites ? { opposites } : {}) });
     }
   }
   return pairs.sort((x, y) => y.score - x.score);
@@ -135,11 +160,13 @@ export function confusablePairs(tools: ToolInfo[], sim: number[][], threshold: n
 export function pairFindings(pairs: Pair[]): Finding[] {
   return pairs.map((p) => ({
     rule: "confusable-pair",
-    severity: p.disambiguated ? "info" : "warn",
+    severity: p.disambiguated || p.opposites ? "info" : "warn",
     tools: [p.a, p.b],
     message: p.disambiguated
       ? `${p.a} and ${p.b} look similar (${Math.round(p.score * 100)}%), but at least one description points at the other.`
-      : `${p.a} and ${p.b} look similar (${Math.round(p.score * 100)}%) and nothing tells the agent when to use which. Likely source of wrong picks.`,
+      : p.opposites
+        ? `${p.a} and ${p.b} share wording (${Math.round(p.score * 100)}%) but look like opposite actions (${p.opposites.join(" / ")}), which models usually tell apart.`
+        : `${p.a} and ${p.b} look similar (${Math.round(p.score * 100)}%) and nothing tells the agent when to use which. They share wording; run eval to see whether a model really confuses them.`,
   }));
 }
 

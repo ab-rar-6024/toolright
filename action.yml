@@ -36,7 +36,7 @@ inputs:
     required: false
   version:
     description: Toolright npm version to run
-    default: "0.1.0"
+    default: "0.1.1"
 runs:
   using: composite
   steps:

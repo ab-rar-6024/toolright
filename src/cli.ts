@@ -7,7 +7,7 @@ import { attachBranding } from "./brand.js";
 import { VERSION } from "./version.js";
 import { compareEvals, loadEval } from "./eval/compare.js";
 import { evalDocument, parsePrice, type Price } from "./eval/metrics.js";
-import { Budget, BudgetExceeded, defaultPolicy, estimateTokensPerCall, evaluate, summarize, type EvalResult } from "./eval/run.js";
+import { Budget, BudgetExceeded, defaultPolicy, MAX_ERROR_RATE, estimateTokensPerCall, evaluate, summarize, type EvalResult } from "./eval/run.js";
 import { samplePrompts, stress, stressCalls, SUITES, worstDrop, type StressResult, type Suite } from "./eval/stress.js";
 import { builtinNegatives, MAX_NEGATIVES } from "./gen/negatives.js";
 import { generatePrompts, loadPrompts, promptCoverage, savePrompts, type TestPrompt } from "./gen/prompts.js";
@@ -35,8 +35,6 @@ const log = (m: string) => console.error(m);
  */
 const EXIT_FAILED = 1;
 const EXIT_GATE = 2;
-/** Above this share of failed API calls, the remaining answers may not represent the prompt set. */
-const MAX_ERROR_RATE = 0.1;
 
 // ---------- option parsing ----------
 const posInt = (name: string) => (v: string) => {
@@ -101,10 +99,23 @@ function requireComparable(tools: ToolInfo[]): void {
 }
 
 // ---------- cost gate ----------
-async function confirmCost(providers: Provider[], calls: number, tools: ToolInfo[], yes: boolean): Promise<void> {
+interface CallPlan {
+  /** calls whose answers are scored (an upper estimate for tune) */
+  scored: number;
+  /** calls that write prompts or rewrites */
+  writing?: number;
+  /** one small test call per model */
+  preflight: number;
+  maxCalls?: number;
+}
+
+async function confirmCost(providers: Provider[], plan: CallPlan, tools: ToolInfo[], yes: boolean): Promise<void> {
+  const calls = plan.scored + (plan.writing ?? 0) + plan.preflight;
   const paid = providers.filter((p) => !p.local);
   const tokens = estimateTokensPerCall(tools) * calls;
-  log(`Plan: ~${calls} model calls across ${providers.length} model(s), ~${tokens.toLocaleString("en-US")} input tokens (+ generation/rewrite calls). Failed calls are retried and not counted here.`);
+  const parts = [plan.scored && `${plan.scored} scored`, plan.writing && `${plan.writing} writing`, `${plan.preflight} test`].filter(Boolean).join(" + ");
+  log(`Plan: ${calls} model calls (${parts}), ~${tokens.toLocaleString("en-US")} input tokens. Retries after failures are extra.`);
+  if (plan.maxCalls !== undefined && plan.maxCalls < calls) log(`warning: --max-calls ${plan.maxCalls} is below the ${calls} calls this plan needs, so the run may stop early.`);
   if (paid.length === 0) return;
   log(`Cloud models: ${paid.map((p) => p.id).join(", ")}. Your tool names, descriptions and test prompts are sent to those providers. Check their pricing: this tool does not estimate dollars.`);
   if (yes) return;
@@ -191,9 +202,23 @@ async function generate(
   tools: ToolInfo[],
   opts: { perTool: number; nearMiss: number; seed: number },
   strict: boolean,
+  budget: Budget,
 ): Promise<TestPrompt[]> {
   const lintRes = await lint(tools);
-  const prompts = await generatePrompts(gen, tools, {
+  let stopped: BudgetExceeded | undefined;
+  const counted: Provider = {
+    ...gen,
+    complete: async (...args) => {
+      try {
+        budget.charge();
+      } catch (e) {
+        if (e instanceof BudgetExceeded) stopped ??= e; // generatePrompts treats errors as bad model output
+        throw e;
+      }
+      return gen.complete(...args);
+    },
+  };
+  const prompts = await generatePrompts(counted, tools, {
     perTool: opts.perTool,
     nearMiss: opts.nearMiss,
     seed: opts.seed,
@@ -201,6 +226,7 @@ async function generate(
     onProgress: (d, t) => log(`generated prompts for ${d}/${t} tools`),
     onWarn: (m) => log(`warning: ${m}`),
   });
+  if (stopped) throw stopped;
   const thin = thinTools(prompts, tools);
   log(`Prompts per tool: ${promptCoverage(prompts, tools).map((c) => `${c.tool}=${c.total}`).join(", ")}`);
   if (thin.length > 0) {
@@ -235,9 +261,10 @@ withServer(
   const tools = await loadTools(source(opts, server));
   requireComparable(tools);
   const gen = createProvider(opts.generator);
-  await confirmCost([gen], tools.length, tools, !!opts.yes);
-  await preflight([], gen, tools, new Budget());
-  const prompts = await generate(gen, tools, opts, false);
+  await confirmCost([gen], { scored: 0, writing: tools.length, preflight: 1 }, tools, !!opts.yes);
+  const budget = new Budget();
+  await preflight([], gen, tools, budget);
+  const prompts = await generate(gen, tools, opts, false, budget);
   await savePrompts(opts.out, tools, prompts);
   console.log(`Wrote ${prompts.length} prompts to ${opts.out}. Read them before trusting any score: edit or delete bad ones.`);
 });
@@ -314,13 +341,18 @@ evalOptions(
   let prompts = await maybeLoadPrompts(opts, tools);
   const generator = prompts ? undefined : createProvider(opts.generator ?? opts.model[0]);
   const nPrompts = (prompts ? prompts.length : tools.length * (opts.perTool + opts.nearMiss)) + negatives.length;
-  await confirmCost(generator ? [...providers, generator] : providers, nPrompts * opts.repeats * providers.length + (generator ? tools.length : 0), tools, !!opts.yes);
+  await confirmCost(generator ? [...providers, generator] : providers, {
+    scored: nPrompts * opts.repeats * providers.length,
+    writing: generator ? tools.length : 0,
+    preflight: providers.length + (generator ? 1 : 0),
+    maxCalls: opts.maxCalls,
+  }, tools, !!opts.yes);
 
   const budget = new Budget(opts.maxCalls ?? Infinity);
   await preflight(providers, generator, tools, budget);
   if (!prompts && generator) {
     log(`Generating prompts with ${generator.id}`);
-    prompts = await generate(generator, tools, opts, true);
+    prompts = await generate(generator, tools, opts, true, budget);
   }
   const finalPrompts = [...prompts!, ...negatives];
   warnUncovered(finalPrompts, tools);
@@ -387,7 +419,11 @@ withServer(
   const providers = buildProviders(opts.model);
   const loaded = await loadPrompts(opts.prompts, tools, opts.seed);
   const prompts = samplePrompts(loaded, opts.maxPrompts ?? Infinity, opts.seed);
-  await confirmCost(providers, stressCalls(prompts, opts.suite, opts.distractors) * providers.length, tools, !!opts.yes);
+  await confirmCost(providers, {
+    scored: stressCalls(prompts, opts.suite, opts.distractors) * providers.length,
+    preflight: providers.length,
+    maxCalls: opts.maxCalls,
+  }, tools, !!opts.yes);
   const budget = new Budget(opts.maxCalls ?? Infinity);
   await preflight(providers, undefined, tools, budget);
 
@@ -440,13 +476,19 @@ program
   .option("--max-drop <n>", "largest accuracy drop allowed per model (0-1)", unit("--max-drop"), 0.05)
   .option("--json", "print JSON instead of Markdown")
   .option("-o, --out <file>", "also write the Markdown report to this file")
-  .option("--no-fail", "report a regression but still exit 0")
+  .option("--allow-incomplete", "compare runs that stopped early or lost many API calls, on the prompts both scored")
+  .option("--allow-mismatch", "compare runs made with a different seed, repeats or instructions")
+  .option("--no-fail", "report a regression but still exit 0 (an untrustworthy comparison still exits 1)")
   .action(async (baseline: string, current: string, opts) => {
-    const c = compareEvals(await loadEval(baseline), await loadEval(current), opts.maxDrop);
+    const c = compareEvals(await loadEval(baseline), await loadEval(current), opts.maxDrop, { allowIncomplete: !!opts.allowIncomplete, allowMismatch: !!opts.allowMismatch });
     const md = compareReport(c);
     if (opts.out) await writeFile(opts.out, md);
     console.log(opts.json ? JSON.stringify(c, null, 2) : md);
-    if (c.regressed && opts.fail) process.exitCode = EXIT_GATE;
+    if (c.problems.length) {
+      for (const p of c.problems) log(`error: ${p}`);
+      log("No verdict. Re-run with the same settings, or pass --allow-incomplete / --allow-mismatch to compare anyway.");
+      process.exitCode = EXIT_FAILED;
+    } else if (c.regressed && opts.fail) process.exitCode = EXIT_GATE;
   });
 
 // ---------- tune ----------
@@ -469,14 +511,18 @@ evalOptions(
   const generator = prompts ? undefined : createProvider(opts.generator ?? opts.model[0]);
   const maxRewrites: number = opts.maxRewrites;
   const nPrompts = prompts ? prompts.length : tools.length * (opts.perTool + opts.nearMiss);
-  const calls = nPrompts * opts.repeats * providers.length * (1 + maxRewrites * 0.75 + 0.25) + maxRewrites + (generator ? tools.length : 0);
-  await confirmCost([...providers, rewriter, ...(generator ? [generator] : [])], Math.round(calls), tools, !!opts.yes);
+  await confirmCost([...providers, rewriter, ...(generator ? [generator] : [])], {
+    scored: Math.round(nPrompts * opts.repeats * providers.length * (1 + maxRewrites * 0.75 + 0.25)),
+    writing: maxRewrites + (generator ? tools.length : 0),
+    preflight: providers.length + 1,
+    maxCalls: opts.maxCalls,
+  }, tools, !!opts.yes);
 
   const budget = new Budget(opts.maxCalls ?? Infinity);
   await preflight(providers, rewriter, tools, budget);
   if (!prompts && generator) {
     log(`Generating prompts with ${generator.id}`);
-    prompts = await generate(generator, tools, opts, true);
+    prompts = await generate(generator, tools, opts, true, budget);
   }
   const finalPrompts = prompts!;
   warnUncovered(finalPrompts, tools);

@@ -94,6 +94,41 @@ describe("compareEvals", () => {
     expect(() => compareEvals(run(0), { ...run(0), results: [{ model: "m", items: ids.map((id) => I(id, "a", null, { error: "x", correct: false })) }] }, 0)).toThrow(/no scored answers/);
   });
 
+  it("gives no verdict when a run is partial, however good its few answers look", () => {
+    const partial = run(0);
+    partial.results[0]!.items.length = 1;
+    for (const flag of [undefined, false]) { // files from before 0.1.0 have no "complete" field
+      partial.results[0]!.complete = flag;
+      for (const [a, b] of [[run(1), partial], [partial, run(1)]] as const) {
+        const c = compareEvals(a, b, 1);
+        expect(c.problems.join()).toMatch(/incomplete \(1 of 10 shared prompts/);
+        expect(compareReport(c)).toContain("no verdict");
+        expect(compareReport(c)).not.toContain("no regression");
+      }
+    }
+    // Overridden, both sides are scored on the one prompt they share answers for.
+    const ok = compareEvals(run(0), partial, 0, { allowIncomplete: true });
+    expect(ok.problems).toEqual([]);
+    expect([ok.models[0]!.before.n, ok.models[0]!.after.n]).toEqual([1, 1]);
+  });
+
+  it("gives no verdict when a model vanished, many calls failed, or settings differ", () => {
+    const two = run(0);
+    two.results.push({ model: "m2", items: two.results[0]!.items });
+    expect(compareEvals(two, run(0), 0).problems.join()).toMatch(/m2 is in the baseline but missing/);
+
+    const flaky = run(0);
+    flaky.results[0]!.items.push(...ids.slice(0, 5).map((id) => I(id, "a", null, { error: "HTTP 500", correct: false })));
+    expect(compareEvals(run(0), flaky, 0).problems.join()).toMatch(/5 of 15 API calls failed/);
+
+    const seeded = (seed: number) => run(0, { run: { seed, repeats: 1, policy: "forced" } });
+    expect(compareEvals(seeded(1), seeded(1), 0).problems).toEqual([]);
+    expect(compareEvals(seeded(1), seeded(2), 0).problems.join()).toMatch(/different seed/);
+    const allowed = compareEvals(seeded(1), seeded(2), 0, { allowMismatch: true });
+    expect(allowed.problems).toEqual([]);
+    expect(allowed.warnings.join()).toMatch(/different seed/);
+  });
+
   it("escapes hostile names so they can't inject into a PR comment", () => {
     const evil = "x`|<img src=q>\n@everyone [l](http://e)";
     const mk = (picked: string): LoadedEval => ({ prompts: [P("1", evil)], results: [{ model: "m", items: [I("1", evil, picked)] }] });
@@ -193,6 +228,36 @@ describe("exit codes", { timeout: 60_000 }, () => {
     const doc = JSON.parse(await readFile(join(dir, "eval.json"), "utf8"));
     expect(doc.results[0].items).toHaveLength(4); // 5 minus the preflight call
     expect(doc.summary[0].complete).toBe(false);
+
+    // Reported from a real trial: this comparison used to say "no regression" and exit 0.
+    const full = await mkdtemp(join(tmpdir(), "tr-"));
+    const calls = JSON.parse(await readFile("fixtures/prompts.json", "utf8")).prompts.length + 1;
+    const ok = ev(full, "--max-calls", String(calls));
+    expect(ok.status).toBe(0);
+    expect(ok.stderr).toContain(`Plan: ${calls} model calls (${calls - 1} scored + 1 test)`); // the plan is the exact minimum
+    expect(ok.stderr).not.toContain("warning: --max-calls");
+    const short = ev(dir, "--max-calls", String(calls - 1));
+    expect(short.status).toBe(1);
+    expect(short.stderr).toContain("warning: --max-calls");
+    const files = [join(full, "eval.json"), join(dir, "eval.json")] as const;
+    expect(cli("compare", ...files, "--max-drop", "1").status).toBe(1);
+    expect(cli("compare", ...files, "--no-fail").status).toBe(1);
+    expect(cli("compare", ...files, "--max-drop", "1", "--allow-incomplete").status).toBe(0);
+  });
+
+  it("prompt generation counts towards --max-calls", async () => {
+    let hits = 0;
+    const s = createServer((_q, res) => { hits++; res.end(JSON.stringify({ choices: [{ message: { content: "not json" } }] })); });
+    servers.push(s);
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+    const child = spawn(process.execPath, ["--import", "tsx", "src/cli.ts", "eval", "--tools", "fixtures/confusing-tools.json", "-m", "ollama:x", "--max-calls", "4"], {
+      env: { ...process.env, OLLAMA_HOST: `127.0.0.1:${(s.address() as AddressInfo).port}` },
+    });
+    let err = "";
+    child.stderr.on("data", (d) => (err += d));
+    expect(await new Promise((r) => child.on("close", r))).toBe(1);
+    expect(err).toContain("Call budget of 4 model calls reached");
+    expect(hits).toBe(4);
   });
 
   it("compare: 0 when equal, 2 on regression, 0 with --no-fail, 1 on bad input", async () => {

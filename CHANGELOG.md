@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.1 (2027-01-01)
+
+### Fixed
+- **`compare` could pass an unfinished run.** A run that stopped early, lost over 10% of its API calls, or was missing a model only produced a note and exit code 0. It now gives no verdict and exits 1. `--allow-incomplete` compares anyway, scoring both sides on the prompts they share answers for. If you script `compare` yourself, please update; the GitHub Action already stopped on unfinished runs.
+- The planned number of model calls left out test calls, so using it as `--max-calls` always stopped the run one call short. The plan is now exact for `eval` and `stress`, and a limit that is too low is flagged before the run.
+- Generating prompts did not count towards `--max-calls`.
+
+### Changed
+- `compare` exits 1 when the runs used a different seed, repeats or instructions. `--allow-mismatch` compares anyway.
+- Python: `report.compare()` raises `EvaluationError` in those cases, with `allow_incomplete` and `allow_mismatch` to override.
+- `lint` reports opposite actions (start/end, create/delete, clock in/clock out) as notes instead of warnings, and only warns about missing usage guidance on tools that have a confusable rival.
+
 ## 0.1.0 (2027-01-01)
 
 ### Added

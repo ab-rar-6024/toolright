@@ -2,7 +2,7 @@ import type { TestPrompt } from "../gen/prompts.js";
 import { readJson } from "../io.js";
 import { dict } from "../util.js";
 import { modelMetrics, pairedCompare, type ModelMetrics, type Paired } from "./metrics.js";
-import { perTool, type EvalResult, type Item } from "./run.js";
+import { MAX_ERROR_RATE, perTool, type EvalResult, type Item } from "./run.js";
 
 /** The parts of eval.json a comparison needs. Files written by 0.0.x have no `run` or `summary`. */
 export interface LoadedEval {
@@ -44,7 +44,26 @@ export interface Comparison {
   /** prompts present in both runs with the same text and answer */
   prompts: number;
   warnings: string[];
+  /** reasons the verdict can't be trusted; empty for a sound comparison */
+  problems: string[];
   regressed: boolean;
+}
+
+export interface CompareOptions {
+  /** compare partial runs anyway, on the prompts both sides scored */
+  allowIncomplete?: boolean;
+  /** compare runs made with a different seed, repeats or instructions anyway */
+  allowMismatch?: boolean;
+}
+
+/** Why a run does not cover its prompts, or null if it does. Computed from the data, so it also catches old files. */
+function gap(name: string, r: EvalResult, shared: ReadonlySet<string>): string | null {
+  const items = r.items.filter((i) => shared.has(i.promptId));
+  const scored = new Set(items.filter((i) => !i.error).map((i) => i.promptId)).size;
+  const failed = items.filter((i) => i.error).length;
+  if (r.complete === false || scored < shared.size) return `${r.model}: the ${name} run is incomplete (${scored} of ${shared.size} shared prompts scored).`;
+  if (failed / items.length > MAX_ERROR_RATE) return `${r.model}: ${failed} of ${items.length} API calls failed in the ${name} run.`;
+  return null;
 }
 
 const key = (p: TestPrompt) => JSON.stringify([p.text, p.expected, [...(p.acceptable ?? [])].sort()]);
@@ -53,8 +72,9 @@ const key = (p: TestPrompt) => JSON.stringify([p.text, p.expected, [...(p.accept
  * Compare two eval runs on the prompts they share. Only shared prompts count: otherwise adding
  * hard prompts in a pull request would look like a regression.
  */
-export function compareEvals(base: LoadedEval, cur: LoadedEval, maxDrop: number): Comparison {
+export function compareEvals(base: LoadedEval, cur: LoadedEval, maxDrop: number, opts: CompareOptions = {}): Comparison {
   const warnings: string[] = [];
+  const problems: string[] = [];
   const baseKeys = new Map(base.prompts.map((p) => [p.id, key(p)]));
   const shared = new Map(cur.prompts.filter((p) => baseKeys.get(p.id) === key(p)).map((p) => [p.id, p]));
   if (shared.size === 0) throw new Error("The two runs share no prompts, so they cannot be compared. Use the same --prompts file for both.");
@@ -62,7 +82,9 @@ export function compareEvals(base: LoadedEval, cur: LoadedEval, maxDrop: number)
   if (skipped > 0) warnings.push(`${skipped} prompt(s) are not in both runs and were left out of the comparison.`);
   for (const k of ["policy", "seed", "repeats"] as const) {
     const [a, b] = [base.run?.[k], cur.run?.[k]];
-    if (a !== undefined && b !== undefined && a !== b) warnings.push(`The runs used a different ${k} (${a} vs ${b}), which can change results on its own.`);
+    if (a !== undefined && b !== undefined && a !== b) {
+      (opts.allowMismatch ? warnings : problems).push(`The runs used a different ${k} (${a} vs ${b}), which can change results on its own.`);
+    }
   }
 
   const models: ModelComparison[] = [];
@@ -72,13 +94,18 @@ export function compareEvals(base: LoadedEval, cur: LoadedEval, maxDrop: number)
       warnings.push(`${after.model} is not in the baseline, so it was not compared.`);
       continue;
     }
-    const a: Item[] = before.items.filter((i) => shared.has(i.promptId));
-    const b: Item[] = after.items.filter((i) => shared.has(i.promptId));
+    const ids = new Set(shared.keys());
+    for (const g of [gap("previous", before, ids), gap("current", after, ids)]) if (g) (opts.allowIncomplete ? warnings : problems).push(g);
+    // Score both sides on the same prompts: 29/30 against 1/1 is not a comparison.
+    const scoredIn = (r: EvalResult) => new Set(r.items.filter((i) => !i.error).map((i) => i.promptId));
+    const [inBefore, inAfter] = [scoredIn(before), scoredIn(after)];
+    const both = (i: Item) => ids.has(i.promptId) && inBefore.has(i.promptId) && inAfter.has(i.promptId);
+    const a: Item[] = before.items.filter(both);
+    const b: Item[] = after.items.filter(both);
     // Carry `complete` so a truncated run is not mistaken for a full one.
     const ma = modelMetrics({ ...before, items: a });
     const mb = modelMetrics({ ...after, items: b });
     if (ma.n === 0 || mb.n === 0) throw new Error(`${after.model} has no scored answers on the shared prompts, so it cannot be compared.`);
-    if (!ma.complete || !mb.complete) warnings.push(`${after.model}: one of the runs is incomplete.`);
     const paired = pairedCompare(a, b);
     const ta = perTool(a);
     const tb = perTool(b);
@@ -105,9 +132,9 @@ export function compareEvals(base: LoadedEval, cur: LoadedEval, maxDrop: number)
     });
   }
   for (const r of base.results) {
-    if (!cur.results.some((c) => c.model === r.model)) warnings.push(`${r.model} is in the baseline but missing from the current run.`);
+    if (!cur.results.some((c) => c.model === r.model)) (opts.allowIncomplete ? warnings : problems).push(`${r.model} is in the baseline but missing from the current run.`);
   }
   if (models.length === 0) throw new Error("The two runs have no model in common, so there is nothing to compare.");
-  return { models, maxDrop, prompts: shared.size, warnings, regressed: models.some((m) => m.regressed) };
+  return { models, maxDrop, prompts: shared.size, warnings, problems, regressed: models.some((m) => m.regressed) };
 }
 
