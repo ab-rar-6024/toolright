@@ -42,7 +42,7 @@
 See it work first. This needs only Node.js 22.12+, with no server, model or API key:
 
 ```bash
-npx toolright demo
+npx toolright@latest demo
 ```
 
 ### Prerequisites
